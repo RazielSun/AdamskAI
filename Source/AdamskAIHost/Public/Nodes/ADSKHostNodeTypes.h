@@ -168,8 +168,9 @@ USTRUCT()
 struct FADSKRadioConfig
 {
 	GENERATED_BODY()
-	/** The event every other group member's brain receives; their files declare and handle it. */
-	UPROPERTY() FName Event;
+	/** The event every other group member's brain receives; their files declare and handle it. A string, not an FName:
+	 *  event names are case-sensitive and a cooked FName keeps only the first casing registered. */
+	UPROPERTY() FString Event;
 	/** Seconds until it arrives; a caller destroyed or out of the group by then is cut off. */
 	UPROPERTY() float Delay = 0.f;
 };

@@ -1,0 +1,45 @@
+== check_plugin.py, UE 5.9.0
+ok build: PluginCheckEditor Linux Development, PluginCheck Linux Development, PluginCheck Linux Shipping
+ok tests [AdamskAI.]: 682 of 682 passed, exit 0. Log: <work>/tests.log
+ok tests [AdamskAIWorld.]: 66 of 66 passed, exit 0. Log: <work>/tests.log
+exit=0 seconds=230
+== check_plugin.py, UE 5.8.4
+ok build: PluginCheckEditor Linux Development, PluginCheck Linux Development, PluginCheck Linux Shipping
+ok tests [AdamskAI.]: 682 of 682 passed, exit 0. Log: <work>/tests.log
+ok tests [AdamskAIWorld.]: 66 of 66 passed, exit 0. Log: <work>/tests.log
+exit=0 seconds=239
+== adsk_all.sh in <work> (UE 5.9.0), quick start step 5
+PASS adsk_check: 290 files, 0 findings
+summary: mode=default files=18 errors=0 warnings=0 notes=2
+summary: mode=fixtures files=57 errors=0 warnings=0 notes=0
+summary: mode=catalog files=0 errors=0 warnings=0 notes=0
+summary: mode=catalog files=0 errors=0 warnings=0 notes=0
+summary: mode=xsd files=0 errors=0 warnings=0 notes=0
+summary: mode=xsd files=0 errors=0 warnings=0 notes=0
+PASS adsk_validate [all]
+PASS adsk_schema_check: 82 files
+summary: mode=simulate files=2 errors=0 warnings=0 notes=0
+PASS adsk_validate [simulate]
+Tests: 682 passed, 0 failed, 0 skipped [AdamskAI.]
+check                    exit 0     0s
+validate                 exit 0     9s
+schema                   exit 0     0s
+simulate                 exit 0     8s
+test AdamskAI.           exit 0    34s
+adsk_all: PASS
+== RunUAT BuildPlugin -StrictIncludes -TargetPlatforms=Linux (UE 5.9.0)
+Result: Succeeded
+Took 192.02s to run dotnet, ExitCode=0
+Building plugin for target platforms: Linux
+Result: Succeeded
+Took 43.31s to run dotnet, ExitCode=0
+Result: Succeeded
+Took 29.88s to run dotnet, ExitCode=0
+BUILD SUCCESSFUL
+AutomationTool executed for 0h 4m 26s
+AutomationTool exiting with ExitCode=0 (Success)
+== modules built for the game targets (Intermediate/Build/Linux/x64/UnrealGame)
+5.9.0 Development: AdamskAI AdamskAIDebug AdamskAIDemo AdamskAIHost 
+5.9.0 Shipping: AdamskAI AdamskAIHost 
+5.8.4 Development: AdamskAI AdamskAIDebug AdamskAIDemo AdamskAIHost 
+5.8.4 Shipping: AdamskAI AdamskAIHost 

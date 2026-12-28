@@ -54,4 +54,5 @@ check instead of leaving a decision that cites nothing.
 | [0001](0001-precise-floating-point.md) | Precise floating point in every build | Accepted |
 | [0002](0002-core-without-engine.md) | The core module does not depend on Engine | Accepted |
 | [0003](0003-idle-sleep-on-by-default.md) | Idle sleep on by default | Accepted |
-| [0004](0004-content-saved-with-oldest-engine.md) | Content saved with the oldest supported engine | Accepted |
+| [0004](0004-content-saved-with-oldest-engine.md) | Content saved with the oldest supported engine | Superseded by 0005 |
+| [0005](0005-content-saved-with-5-8.md) | Content saved with 5.8, the oldest supported engine, outside any project | Accepted |

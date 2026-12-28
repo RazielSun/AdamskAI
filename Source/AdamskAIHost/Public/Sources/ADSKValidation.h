@@ -30,5 +30,10 @@ struct ADAMSKAIHOST_API FADSKValidation
 	static FADSKSourceReadResult ReadSource(const FADSKSourceLocation& Location, const TSharedRef<const FADSKNodeRegistry>& Registry);
 	/** Locate, then ReadSource. Game thread. */
 	static FADSKSourceReadResult ReadSource(const FString& Root, FStringView Relative, const TSharedRef<const FADSKNodeRegistry>& Registry);
+	/** An absolute file as a location: relative to BehaviorRoot when it lies there (so its imports resolve), else
+	 *  to its own directory. For tools that take a file path. */
+	static FADSKSourceLocation LocateFile(const FString& Filename);
+	/** Reads `<Import src>` libraries from Location's own root. Any thread. */
+	static FADSKImportReader MakeImportReader(const FADSKSourceLocation& Location);
 	static TArray<FADSKSourceReadResult> ValidateFiles(const FString& Root, const TSharedRef<const FADSKNodeRegistry>& Registry);
 };

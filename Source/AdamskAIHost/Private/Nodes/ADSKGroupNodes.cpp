@@ -72,7 +72,7 @@ namespace ADSKGroupNodesPrivate
 		Node.ValidateConfig = [](const void* Value)
 		{
 			const FADSKRadioConfig& Config = *static_cast<const FADSKRadioConfig*>(Value);
-			return !Config.Event.IsNone() && FMath::IsFinite(Config.Delay) && Config.Delay >= 0.f;
+			return !Config.Event.IsEmpty() && FMath::IsFinite(Config.Delay) && Config.Delay >= 0.f;
 		};
 		Node.OnStart = [](FADSKNodeContext& Context)
 		{

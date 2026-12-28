@@ -5,9 +5,36 @@ What changed for someone who uses the plugin, newest first. Every C++ break and 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow the `VersionName` in
 `AdamskAI.uplugin`. XML v1 stays compatible across all of them: a file that compiled still compiles.
 
-## Unreleased
+## 0.6.0 — 2026-12-28
+
+Unreal Engine 5.8 and 5.9 only: 5.6 and 5.7 are no longer checked, and they cannot read `Content/`, which is saved
+with 5.8. Checked on its own, outside any project, with `Tools/check_plugin.py` on Linux; Win64 was last run on
+0.5.0. Tree libraries (`<Import>`), async result detail in the trace, and 22 fixes.
+
+### Breaking
+- Engines: 5.8 and 5.9. The 5.6 and 5.7 support added after 0.5.0 is dropped before release; `Content/` (test map, EQS
+  assets, demo arena) is regenerated with 5.8.4 ([decision 0005](docs/dev/decisions/0005-content-saved-with-5-8.md)).
+- `AdamskAITests` is an `Editor` module (was `DeveloperTool`) and `CQTest` is enabled for editor targets only, so a
+  Development game build no longer compiles the specs or needs `CQTest`. Run the tests in the editor.
+- A failed compile's `GetLastError` text starts with `compile` and lists diagnostics (below, Changed): code that
+  compared the whole string compares the first word.
 
 ### Added
+- `Tools/check_plugin.py`: builds the plugin in a throwaway project of its own (editor, Development and Shipping game)
+  and runs its tests headlessly; `--filter AdamskAI. --filter AdamskAIWorld.` runs both suites.
+- `adsk_check` rule `content-imports`: a `Content/` asset may import engine modules only.
+- `adsk_graph ... json`: the state machine, transitions and trees with their source lines, plus the trees of each
+  imported library (schema `adsk.graph/1`), for an editor's graph view.
+- Async result detail in the trace: `CompleteAsync`, `FADSKAsyncTicket::Complete` and `FADSKInstance::PostActionResult`
+  take an optional `FADSKResultDetail` (a code and an optional count out of a total), kept on the result record
+  (`FADSKRecord::Detail`), printed as `detail=<code> <count>/<total>` and exported as `detail`/`count`/`total`.
+  Decisions never read it. `RunEQS` fills it with `found`, `no-items`, `aborted` or `failed` and the items returned
+  out of those generated (`ADSKRunEQS::DescribeResult`), so an empty query shows its counts outside the Visual Logger.
+  A bound move's completion records `move-<result>` (`move-success`, `move-blocked`, ...).
+- Tree libraries: `<Import src="..."/>` in a behavior pulls in the `Tree`s of a `<Library version="1">` file, whose
+  `<Requires>` lists the Inputs and Locals the importer must declare; a changed library reloads its importers
+  ([xml-reference](docs/xml-reference.md#tree-libraries)). `FADSKCompiler::Compile` takes an optional import reader;
+  `FADSKValidation::MakeImportReader` and `LocateFile` give the host's.
 - `adsk.Labels.Scale`: the font scale of the `adsk.Labels` world labels, 0.5 to 4 ([debugging](docs/debugging.md)).
 - `Tools/adsk_export.sh`: a clean copy of the plugin for a project's `Plugins/`, from a commit and through the same
   filter as BuildPlugin, without building ([setup](docs/setup.md#getting-the-plugin)). The package filter now also leaves
@@ -32,10 +59,7 @@ What changed for someone who uses the plugin, newest first. Every C++ break and 
 
 ### Changed
 - `AdamskAI` and `AdamskAIHost` compile with precise floating point everywhere: Win64 games and editors before 5.8
-  used `/fp:fast`, so a decision at a float threshold could differ from the editor. Before 5.8 these two modules
-  build without a precompiled header.
-- Unreal Engine 5.6 and 5.7 are supported alongside 5.8 from one source. `Content/` (test map, EQS assets, demo arena)
-  is saved with 5.6 so every supported engine reads it.
+  used `/fp:fast`, so a decision at a float threshold could differ from the editor.
 - An instance takes 6980 bytes instead of 7492 (6660 in 0.4): a `Parallel`'s child lane list is allocated when the
   `Parallel` starts instead of inline in every active node. Against 0.4, `Start` costs about 5% more and `Stop` 11%
   more per instance: the new branches (`Concurrent`, `Set`), the per-tick input flags and the sleep bookkeeping.
@@ -50,6 +74,26 @@ What changed for someone who uses the plugin, newest first. Every C++ break and 
   next on Win64, 0.4 alike.
 
 ### Fixed
+- The test and demo map generators (`AdamskAIWorld.Content`, `AdamskAIWorld.Demo.Content`) made their maps with the
+  host project's world settings class, so a map generated in a project with its own imported that project's module;
+  they use the engine's `AWorldSettings` now.
+- A node's out-port write keeps the brain awake also without a recorder (Shipping): a guard or change event that reads
+  the slot no longer waits for the next timed wake.
+- A host event posted during a tick's dispatch waits for the next tick, as the semantics say.
+- A stop keeps the inputs accepted since the last tick: the next start begins with them.
+- A restored snapshot whose change baseline is behind its slot makes the brain due at once, not after its next wait.
+- A custom node of an intrinsic kind with its own `OnCheck` no longer marks the definition thread-safe.
+- Managed ticking: sleeping time gathered before a restart is not handed to the new run; a paused brain keeps the
+  active time it had gathered and its auto clock restarts at resume.
+- `HoldToken` returned for a destroyed target drops that pool's dead-target entries instead of leaking them.
+- Hot reload: a changed library reloads importers inside a mount (`@Pack/...`); a newer asynchronous request drops a
+  candidate queued before it; a candidate queued during a commit waits for the next one; a reload rejected at commit
+  reports `Rejected` from `GetLastAsyncReloadResult`.
+- `LookAtActor` and `FocusActor` keep the actor they focused until a replacement is tracked, so the end still releases it.
+- `FADSKBrainDriver` binds only after the file loads and detaches at `End`.
+- Compiler: an empty `initial` is an error; node ids and state tags of `NAME_SIZE` characters or more are rejected;
+  a priority with leading zeros parses like an Int; `Parallel` thresholds use the strict integer parser. Perception
+  bindings refuse core events and compare the stimulus parameter name `location` exactly.
 - `adsk_test.sh` (Linux, without a project runner) returned 3 instead of 1 for a filter that matches no test: the
   UnrealTraceServer the editor forks overwrote the tail of the redirected output, completion markers included. The
   engine now writes its log to `Saved/Logs/adsk_test.log` itself (`-abslog`); stdout goes to `adsk_test.stdout.log`.

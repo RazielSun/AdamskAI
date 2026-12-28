@@ -161,7 +161,8 @@ void ADSKCompilerInternal::WarnUnreferencedTrees(FCompileContext& Context)
 {
 	for (const FTree& Tree : Context.Trees)
 	{
-		if (!Tree.bReferenced)
+		// A library offers trees; an importer uses the ones it needs.
+		if (!Tree.bReferenced && ADSKXml::ImportIndex(Tree.Line) == INDEX_NONE)
 		{
 			Context.Report(EADSKSeverity::Warning, EADSKDiagnosticCode::UnreferencedTree, Tree.Line, FString(), TEXT("tree is not referenced"));
 		}

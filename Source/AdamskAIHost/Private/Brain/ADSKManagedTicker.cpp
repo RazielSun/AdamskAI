@@ -8,11 +8,18 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Program/ADSKDefinition.h"
 #include "Runtime/ADSKInstance.h"
-#include "Runtime/ADSKParallelTick.h"
 #include "Trace/ADSKStats.h"
 
 DECLARE_CYCLE_STAT(TEXT("Managed pass"), STAT_ADSKManagedPass, STATGROUP_AdamskAI);
 #include "Settings/ADSKSettings.h"
+
+namespace
+{
+	bool IsSameGeneration(const UADSKBrainComponent& Brain, uint32 Generation)
+	{
+		return (Brain.GetInstance() ? Brain.GetInstance()->GetGeneration() : 0) == Generation;
+	}
+}
 
 void FADSKManagedTicker::Add(UADSKBrainComponent* Brain)
 {
@@ -61,6 +68,8 @@ void FADSKManagedTicker::TickPass(float Delta, TConstArrayView<FVector> Viewers)
 		FManagedBrain& Entry = Managed[Index];
 		const UADSKBrainComponent* Brain = Entry.Brain.Get();
 		if (!Brain) continue;
+		const uint32 Generation = Brain->GetInstance() ? Brain->GetInstance()->GetGeneration() : 0;
+		if (Generation != Entry.Generation) { Entry.Generation = Generation; Entry.Accumulated = 0.f; }
 		// The brain's own time, scaled as the engine scales its host's ticks; rates stay in world time.
 		const float Dilation = Brain->GetTimeDilation();
 		const float BrainDelta = Delta * Dilation;
@@ -78,7 +87,7 @@ void FADSKManagedTicker::TickPass(float Delta, TConstArrayView<FVector> Viewers)
 		const float Due = Entry.bTicked ? Interval : Entry.Phase * Interval;
 		Entry.Accumulated += BrainDelta;
 		if (Entry.Accumulated + KINDA_SMALL_NUMBER < Due * Dilation) continue;
-		DueScratch.Add({Index, Entry.Accumulated});
+		DueScratch.Add({Index, Entry.Accumulated, Generation});
 		Entry.Accumulated = 0.f;
 		Entry.bTicked = true;
 	}
@@ -88,7 +97,8 @@ void FADSKManagedTicker::TickPass(float Delta, TConstArrayView<FVector> Viewers)
 	{
 		for (const FManagedDue& Due : DueScratch)
 		{
-			if (UADSKBrainComponent* Brain = Managed[Due.Index].Brain.Get()) { Brain->TickBrain(Due.Delta); ++Stats.BrainTicks; }
+			// A peer restarted this brain earlier in the pass: its due time belongs to the old run.
+			if (UADSKBrainComponent* Brain = Managed[Due.Index].Brain.Get(); Brain && IsSameGeneration(*Brain, Due.Generation)) { Brain->TickBrain(Due.Delta); ++Stats.BrainTicks; }
 		}
 		return;
 	}
@@ -99,7 +109,7 @@ void FADSKManagedTicker::TickPass(float Delta, TConstArrayView<FVector> Viewers)
 	for (const FManagedDue& Due : DueScratch)
 	{
 		UADSKBrainComponent* Brain = Managed[Due.Index].Brain.Get();
-		if (!Brain || !Brain->BeginBrainTick()) continue;
+		if (!Brain || !IsSameGeneration(*Brain, Due.Generation) || !Brain->BeginBrainTick()) continue;
 		TickingScratch.Add(Brain);
 		InstanceScratch.Add(Brain->GetInstance());
 		DeltaScratch.Add(Due.Delta);
@@ -107,6 +117,6 @@ void FADSKManagedTicker::TickPass(float Delta, TConstArrayView<FVector> Viewers)
 	}
 	Stats.BrainTicks += InstanceScratch.Num();
 	ResultScratch.SetNumZeroed(InstanceScratch.Num(), EAllowShrinking::No);
-	FADSKParallelTick::Tick(InstanceScratch, DeltaScratch, ResultScratch);
+	ParallelTick.Tick(InstanceScratch, DeltaScratch, ResultScratch);
 	for (UADSKBrainComponent* Brain : TickingScratch) Brain->EndBrainTick();
 }

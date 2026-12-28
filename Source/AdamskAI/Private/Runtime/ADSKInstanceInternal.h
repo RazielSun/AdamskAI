@@ -18,6 +18,7 @@ struct FADSKQueuedResult
 {
 	FADSKActivationHandle Handle;
 	EADSKNodeStatus Status = EADSKNodeStatus::Failed;
+	FADSKResultDetail Detail;
 };
 
 struct FADSKTreeCompletion

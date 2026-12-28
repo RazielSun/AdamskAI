@@ -1,6 +1,6 @@
 # Migrating
 
-From 0.3 to 0.4 first, then [from 0.4 to 0.5](#from-04-to-05).
+From 0.3 to 0.4 first, then [from 0.4 to 0.5](#from-04-to-05), then [from 0.5 to 0.6](#from-05-to-06).
 
 0.4 is the architecture-review release. XML v1 did not change: every file
 that compiled under 0.3 compiles to the same tables (the compat baselines are byte-identical), with one new limit
@@ -364,3 +364,17 @@ plugin catalogue fingerprint changes because `Radio` now takes arguments):
   and `Act` answer `OnNextWake`; any other node with `OnUpdate`, project nodes included, keeps its brain awake while
   it runs, as before.
 - A brain never sleeps while `OnPreTick` is bound or its file declares sensors.
+
+## From 0.5 to 0.6
+
+XML v1 did not change: a file that compiled under 0.5 compiles under 0.6.
+
+- Unreal Engine 5.8 or 5.9. A project on 5.6 or 5.7 stays on 0.5.0: `Content/` is saved with 5.8 and older engines
+  cannot load it.
+- `AdamskAITests` is an `Editor` module and `CQTest` is enabled for editor targets only. A project that ran the
+  plugin's tests in a Development game (`-game`) runs them in the editor (`Tools/adsk_test.sh`); a game module that
+  included a test header has to stop.
+- A failed compile reports `compile` followed by up to five `file:line: code message` lines in
+  `UADSKBrainComponent::GetLastError`, `RequestReload` and `UADSKWorldSubsystem::GetLastDiagnostics`, not the bare code: compare the first
+  word.
+- `FADSKCompiler::Compile` has an overload that takes an import reader for `<Import>`; existing calls compile unchanged.

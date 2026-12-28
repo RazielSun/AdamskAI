@@ -16,6 +16,7 @@
 #include "Components/ActorTestSpawner.h"
 #include "Components/SceneComponent.h"
 #include "NativeGameplayTags.h"
+#include "Compiler/ADSKCompiler.h"
 #include "CQTest.h"
 #include "Dom/JsonObject.h"
 #include "HAL/PlatformTime.h"
@@ -233,12 +234,13 @@ TEST_CLASS_WITH_FLAGS(FPerfSpec, "AdamskAI.Perf",
 		Deltas.Init(FrameDelta, Agents);
 		TArray<EADSKTickResult> Results;
 		Results.SetNumZeroed(Agents);
+		FADSKParallelTick ParallelTick;
 		double ParallelSeconds = 0.0;
 		for (int32 Frame = 0; Frame < Frames; ++Frame)
 		{
 			Parallel.Publish(Frame);
 			const double Start = FPlatformTime::Seconds();
-			FADSKParallelTick::Tick(Parallel.Pointers, Deltas, Results);
+			ParallelTick.Tick(Parallel.Pointers, Deltas, Results);
 			ParallelSeconds += FPlatformTime::Seconds() - Start;
 		}
 		ASSERT_THAT(AreEqual(Agents, Parallel.Running()));
@@ -295,11 +297,12 @@ TEST_CLASS_WITH_FLAGS(FPerfSpec, "AdamskAI.Perf",
 		Deltas.Init(FrameDelta, Agents);
 		TArray<EADSKTickResult> Results;
 		Results.SetNumZeroed(Agents);
+		FADSKParallelTick ParallelTick;
 		double ParallelSeconds = 0.0;
 		for (int32 Frame = 0; Frame < Frames; ++Frame)
 		{
 			const double Start = FPlatformTime::Seconds();
-			FADSKParallelTick::Tick(OnWorkers.Pointers, Deltas, Results);
+			ParallelTick.Tick(OnWorkers.Pointers, Deltas, Results);
 			ParallelSeconds += FPlatformTime::Seconds() - Start;
 		}
 		ASSERT_THAT(AreEqual(Agents, OnWorkers.Running()));
@@ -370,6 +373,8 @@ TEST_CLASS_WITH_FLAGS(FPerfSpec, "AdamskAI.Perf",
 		{
 			FString Relative = File;
 			FPaths::MakePathRelativeTo(Relative, *(Root / TEXT("")));
+			FString Text;
+			if (FFileHelper::LoadFileToString(Text, *File) && FADSKCompiler::IsLibrary(Text)) continue;
 			double Best = TNumericLimits<double>::Max();
 			for (int32 Round = 0; Round < 10; ++Round)
 			{

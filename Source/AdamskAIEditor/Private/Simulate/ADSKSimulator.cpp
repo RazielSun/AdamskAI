@@ -2,6 +2,7 @@
 
 #include "Simulate/ADSKSimulator.h"
 
+#include "Sources/ADSKValidation.h"
 #include "Simulate/ADSKSimulatorMemory.h"
 #include "Algo/StableSort.h"
 #include "Compiler/ADSKCompiler.h"
@@ -452,7 +453,8 @@ namespace ADSKSimulatorPrivate
 		const TSharedPtr<const FADSKNodeRegistry> Doubles = MakeDoubles(Registry, Plans, LeafTypes, Report.Error);
 		if (!Doubles.IsValid()) return nullptr;
 		OutBehaviorName = FPaths::GetCleanFilename(BehaviorPath);
-		const FADSKCompileResult Compiled = FADSKCompiler::Compile(OutBehaviorName, Source, Doubles.ToSharedRef());
+		const FADSKCompileResult Compiled = FADSKCompiler::Compile(OutBehaviorName, Source, Doubles.ToSharedRef(),
+			FADSKValidation::MakeImportReader(FADSKValidation::LocateFile(BehaviorPath)));
 		for (const FADSKDiagnostic& Diagnostic : Compiled.Diagnostics)
 		{
 			Report.Rows.Add(FADSKValidateReport::MakeRow(OutBehaviorName, LexToString(Diagnostic.Severity), LexToString(Diagnostic.Code), Diagnostic.Message,

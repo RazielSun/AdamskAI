@@ -1,18 +1,28 @@
 <h1 align="center"><img src="docs/images/banner.png" alt="AdamskAI" width="100%"></h1>
 
-<p align="center"><b>Agent behavior for Unreal Engine 5.6–5.8, written as text.</b></p>
+<p align="center"><b>Agent behavior for Unreal Engine 5.8 and 5.9, written as text.</b></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/Unreal_Engine-5.6--5.8-313131.svg" alt="Unreal Engine 5.6–5.8">
-  <img src="https://img.shields.io/badge/platforms-Linux_%7C_Win64_%7C_Android-lightgrey.svg" alt="Platforms: Linux, Win64, Android">
-  <img src="https://img.shields.io/badge/version-0.5.0_beta-orange.svg" alt="Version 0.5.0 beta">
+  <img src="https://img.shields.io/badge/Unreal_Engine-5.8_%7C_5.9-313131.svg" alt="Unreal Engine 5.8 and 5.9">
+  <img src="https://img.shields.io/badge/platforms-Linux_%7C_Win64-lightgrey.svg" alt="Platforms: Linux, Win64">
+  <img src="https://img.shields.io/badge/version-0.6.0_beta-orange.svg" alt="Version 0.6.0 beta">
 </p>
 
 <p align="center"><img src="docs/images/hero.jpg" alt="A shooter level in play: enemies labelled state / node (idle / patrol_move, idle / idle_wait) and the Gameplay Debugger's AdamskAI category listing one brain's inputs, locals and trace" width="100%"></p>
 
 A statechart of modes with a behavior tree in each, authored in strict XML, checked headlessly before the game runs,
 reloaded while it plays and replayed exactly from a seed.
+
+**Status:** beta, version 0.6.0, for Unreal Engine 5.8 and 5.9 on Linux and Windows (Mac is not built). XML v1 is
+stable; the C++ API may still change. License: [MIT](LICENSE). Changes: [CHANGELOG.md](CHANGELOG.md); upgrading:
+[docs/migration.md](docs/migration.md); known gaps: [docs/limitations.md](docs/limitations.md).
+
+## Why
+
+AI written in Behavior Tree and StateTree assets is hard to review (a change is a binary diff), fails late (a typo or
+a missing transition shows up as an agent standing still in play) and is hard to reproduce (a bug seen once rarely
+happens the same way twice). AdamskAI keeps the behavior in text and checks it like code:
 
 - **Behavior is text.** It diffs, goes through review, merges, and a coding agent can write it from the node catalogue.
 - **Errors before Play.** A strict compiler and a headless validator report typos, unknown nodes, type mismatches,
@@ -24,8 +34,10 @@ reloaded while it plays and replayed exactly from a seed.
   1000 brains cost about 0.1 ms per frame ([Measured](#measured)). A brain with `OnPreTick` bound or sensors in
   its file never sleeps; publish such facts with `SetInput` when they change, which wakes it.
 
-Version 0.5.0, beta: XML v1 is stable, the C++ API may still change. Changes: [CHANGELOG.md](CHANGELOG.md); upgrading:
-[docs/migration.md](docs/migration.md); known gaps: [docs/limitations.md](docs/limitations.md).
+It is not for projects that want designers to build AI in a node graph or in Blueprint: nodes are C++ only and there
+is no graph editor, by decision. Nor is it for AI built on Mass or Smart Objects, which Epic's systems integrate and
+AdamskAI does not. The comparison below says where Behavior Trees and StateTree are better; everything else it does
+not do is in [docs/limitations.md](docs/limitations.md).
 
 ## What a behavior looks like
 
@@ -66,11 +78,16 @@ Play and type `adsk.Demo Chase`. Seven scenes cover patrols, interrupts, squad c
 
 ## Quick start
 
+You need a C++ project on Unreal Engine 5.8 or 5.9; the plugin needs no other plugin beyond the engine's own.
+
 1. Put the plugin at `Plugins/AdamskAI` in your project and enable `AdamskAI` in the `.uproject`: either
    `git clone https://github.com/RazielSun/AdamskAI.git Plugins/AdamskAI` (or a submodule) to follow the repository,
    or, from a clone elsewhere, `Tools/adsk_export.sh --out <Project>/Plugins/AdamskAI` for only what a project needs
-   ([setup](docs/setup.md#getting-the-plugin)).
-2. Add `AdamskAI` and `AdamskAIHost` to your game module's dependencies.
+   ([setup](docs/setup.md#getting-the-plugin)). Copy or clone it; do not symlink it, because Unreal Build Accelerator
+   can see the link and the real path as two files and fail the build. To keep it outside the project, list a
+   parent folder of it in the `.uproject`'s `AdditionalPluginDirectories`.
+2. Add `AdamskAI` and `AdamskAIHost` to your game module's `PublicDependencyModuleNames` (or
+   `PrivateDependencyModuleNames`) in its `Build.cs`.
 3. Give your `AAIController` a `UADSKBrainComponent`, call `InitializeFromSource(TEXT("guard.xml"))`, publish the
    file's required inputs with `SetInput`, then `StartLogic()` once and `TickBrain(DeltaTime)` every controller tick.
 4. Write `Content/AI/guard.xml`, starting from [Examples/](Examples/README.md).
@@ -152,12 +169,17 @@ Methods, every benchmark, ceilings and how to profile your own project: [docs/de
 
 ## Status
 
-Verified on Linux with UE 5.8.4: the build, the plugin alone in an empty project, about 650 automation tests and 60
-world tests; the same on Win64 with MSVC 14.51 in three host projects, plus Development and Shipping game builds and
-the cook check, a packaged run with brains loading from the pak and a packaged listen server. One source builds and
-passes every test on UE 5.6.1 and 5.7.4 too (Win64; 5.6.1 also on Linux). Android (UE 5.8.4, built on Win64): the
-plugin and a game for arm64 and x64, and an APK whose brains run on an emulator. Mac is not built. What is left:
-[docs/dev/roadmap.md](docs/dev/roadmap.md).
+Unreal Engine 5.8 and 5.9 only; 5.6 and 5.7 are no longer checked, and they cannot read `Content/`, which is saved
+with 5.8. What was run, per engine and platform:
+
+| Engine, platform | Version, date | What ran |
+|---|---|---|
+| 5.9.0 and 5.8.4, Linux (clang) | 0.6.0, 2026-12-28 | `python3 Tools/check_plugin.py --filter AdamskAI. --filter AdamskAIWorld.` from this repository on each engine: editor, Development and Shipping game builds of a project holding only this plugin; 682 of 682 `AdamskAI.*` and 66 of 66 `AdamskAIWorld.*` tests passed. On 5.9.0 also the quick start's `adsk_all.sh` in that project (check, validate, schema, simulate, tests) and `BuildPlugin -StrictIncludes` ([proof](docs/dev/proofs/2026-12-28-linux-check-plugin/README.md)) |
+| 5.8.4, Win64 (MSVC 14.51) | 0.5.0, 2026-11-01 | three host projects: build, 656 `AdamskAI.*` and 63 `AdamskAIWorld.*` tests, Development and Shipping game builds, the cook check, a packaged run with brains loading from the pak, a packaged listen server |
+| 5.8.4, Android (built on Win64) | 0.5.0, 2026-11-02 | the plugin and a game for arm64 and x64, an APK whose brains run on an emulator |
+| Mac | never | not built |
+
+0.6.0 owes a Win64 run. What is left: [docs/dev/roadmap.md](docs/dev/roadmap.md).
 
 ## License
 

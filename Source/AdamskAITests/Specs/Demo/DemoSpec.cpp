@@ -59,7 +59,7 @@ TEST_CLASS_WITH_FLAGS(FDemoContentSpec, "AdamskAIWorld.Demo.Content",
 		}
 		using namespace ADSKDemoLayout;
 		using ADSKWorldMapBuilder::Block;
-		UWorld* World = UEditorLoadingAndSavingUtils::NewBlankMap(false);
+		UWorld* World = ADSKWorldMapBuilder::NewEngineMap();
 		ASSERT_THAT(IsNotNull(World));
 		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		ASSERT_THAT(IsNotNull(Cube));

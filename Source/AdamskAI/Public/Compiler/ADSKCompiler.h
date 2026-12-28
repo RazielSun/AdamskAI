@@ -7,6 +7,9 @@
 
 class FADSKNodeRegistry;
 
+/** Reads a library an `<Import src>` names (the path as authored); false when it cannot be read. */
+using FADSKImportReader = TFunction<bool(const FString& Src, FString& OutText)>;
+
 struct ADAMSKAI_API FADSKCompiler
 {
 	static constexpr int32 MaxSourceBytes = 256 * 1024;
@@ -21,4 +24,9 @@ struct ADAMSKAI_API FADSKCompiler
 	/** Any thread. The registry must be frozen; an unfrozen one ensures and yields `missing-required`. */
 	static FADSKCompileResult Compile(
 		const FString& SourceName, const FString& Text, const TSharedRef<const FADSKNodeRegistry>& Registry);
+	/** As above; ReadImport resolves `<Import>`s (without one, an `Import` is `unresolved-reference`). */
+	static FADSKCompileResult Compile(const FString& SourceName, const FString& Text,
+		const TSharedRef<const FADSKNodeRegistry>& Registry, const FADSKImportReader& ReadImport);
+	/** The text parses and its root is `Library`: a tree library, compiled only through the behaviors that import it. */
+	static bool IsLibrary(const FString& Text);
 };

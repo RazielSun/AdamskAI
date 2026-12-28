@@ -125,6 +125,40 @@ TEST_CLASS_WITH_FLAGS(FNextWakeSpec, "AdamskAI.Execution.NextWake",
 			ASSERT_THAT(IsTrue(Sleeping.Ticks * 4 < Every.Ticks, FString::Printf(TEXT("%d ticks asleep against %d"), Sleeping.Ticks, Every.Ticks)));
 		}
 	}
+
+	TEST_METHOD(AnOutPortWriteKeepsAnUnrecordedBrainAwake)
+	{
+		// without a recorder (Shipping) an out-port write must still veto sleep.
+		FADSKTestRuntime Runtime(TEXT(
+			"<Agent version=\"1\" id=\"roll\"><Locals><Local name=\"Rolled\" type=\"Int\"/></Locals>"
+			"<Events><Event name=\"RolledChanged\" change=\"Rolled\"/></Events>"
+			"<StateMachine id=\"m\" initial=\"s\"><State id=\"s\" tree=\"t\"><On event=\"RolledChanged\" goto=\"done\"/></State><State id=\"done\"/></StateMachine>"
+			"<Tree id=\"t\"><Sequence id=\"q\"><Roll id=\"r\" count=\"1000000\" out-value=\"Rolled\"/><Wait id=\"w\" duration=\"30\"/></Sequence></Tree></Agent>"), 0);
+		Runtime.Instance->Start();
+		float Slept = 0.f;
+		for (int32 Tick = 0; Tick < 8; ++Tick)
+		{
+			const float Next = Runtime.Instance->GetNextWake();
+			if (Next > 1.f) break;
+			Runtime.Instance->Tick(Next);
+			Slept += Next;
+		}
+		ADSK_ASSERT(Runtime.PathIs({TEXT("m"), TEXT("done")}));
+		ASSERT_THAT(IsTrue(Slept < 1.f, FString::SanitizeFloat(Slept)));
+	}
+
+	TEST_METHOD(AnInputAcceptedBeforeAStopHoldsAtTheNextStart)
+	{
+		// a stop keeps an accepted input that no tick applied yet.
+		FADSKTestRuntime Runtime(Xml);
+		Runtime.Instance->Start();
+		Runtime.Instance->SetInput(TEXT("Alert"), FADSKValue::MakeBool(true));
+		Runtime.Instance->Stop();
+		Runtime.Instance->Start();
+		FADSKValue Alert;
+		Runtime.Instance->GetValue(TEXT("Alert"), Alert);
+		ASSERT_THAT(IsTrue(Alert.bBool, TEXT("Alert is true after the restart")));
+	}
 };
 
 #endif

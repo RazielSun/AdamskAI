@@ -66,9 +66,13 @@ namespace ADSKSchemaXsdPrivate
   </xs:simpleType>
 
 )") TEXT(R"(  <xs:element name="Agent">
-    <xs:annotation><xs:documentation>One behavior file: optional Enums, Inputs, Locals, Sensors and Events, one StateMachine, then its Trees.</xs:documentation></xs:annotation>
+    <xs:annotation><xs:documentation>One behavior file: its Imports, optional Enums, Inputs, Locals, Sensors and Events, one StateMachine, then its Trees.</xs:documentation></xs:annotation>
     <xs:complexType>
       <xs:sequence>
+        <xs:element name="Import" minOccurs="0" maxOccurs="unbounded">
+          <xs:annotation><xs:documentation>src: a Library file relative to this file's behavior root; its trees join this file's.</xs:documentation></xs:annotation>
+          <xs:complexType><xs:attribute name="src" type="xs:string" use="required"/></xs:complexType>
+        </xs:element>
         <xs:element name="Enums" minOccurs="0">
           <xs:complexType>
             <xs:sequence>
@@ -147,21 +151,7 @@ namespace ADSKSchemaXsdPrivate
             <xs:attribute name="select" type="Select"/>
           </xs:complexType>
         </xs:element>
-        <xs:element name="Tree" minOccurs="0" maxOccurs="unbounded">
-          <xs:annotation><xs:documentation>Its parameters (reachable only through Run), then exactly one root node.</xs:documentation></xs:annotation>
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="Param" minOccurs="0" maxOccurs="unbounded">
-                <xs:complexType>
-                  <xs:attribute name="name" type="xs:string" use="required"/>
-                  <xs:attribute name="type" type="SlotType" use="required"/>
-                </xs:complexType>
-              </xs:element>
-              <xs:group ref="Node"/>
-            </xs:sequence>
-            <xs:attribute name="id" type="xs:string" use="required"/>
-          </xs:complexType>
-        </xs:element>
+        <xs:element name="Tree" type="Tree" minOccurs="0" maxOccurs="unbounded"/>
       </xs:sequence>
       <xs:attribute name="version" use="required">
         <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="1"/></xs:restriction></xs:simpleType>
@@ -169,6 +159,41 @@ namespace ADSKSchemaXsdPrivate
       <xs:attribute name="id" type="xs:string" use="required"/>
     </xs:complexType>
   </xs:element>
+
+  <xs:element name="Library">
+    <xs:annotation><xs:documentation>A tree library for Import: what its trees need from an importer (Requires), then its Trees. Never compiled alone.</xs:documentation></xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="Requires" minOccurs="0">
+          <xs:annotation><xs:documentation>Every slot the library's trees use; an importer must declare each with the same type.</xs:documentation></xs:annotation>
+          <xs:complexType>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+              <xs:element name="Input"><xs:complexType><xs:attribute name="name" type="xs:string" use="required"/><xs:attribute name="type" type="SlotType" use="required"/></xs:complexType></xs:element>
+              <xs:element name="Local"><xs:complexType><xs:attribute name="name" type="xs:string" use="required"/><xs:attribute name="type" type="SlotType" use="required"/></xs:complexType></xs:element>
+            </xs:choice>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="Tree" type="Tree" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="version" use="required">
+        <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="1"/></xs:restriction></xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="Tree">
+    <xs:annotation><xs:documentation>Its parameters (reachable only through Run), then exactly one root node.</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="Param" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="type" type="SlotType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:group ref="Node"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:string" use="required"/>
+  </xs:complexType>
 
 )") TEXT(R"(  <xs:complexType name="State">
     <xs:annotation><xs:documentation>A leaf may name a tree; a state with child states names its initial child instead. tags: comma-separated dotted names. select (states with child states): enter the child scoring highest (best) or one drawn by score (weighted), initial when none scores above 0. score, weight, bias (children of a select state): the score weight * score + bias, score a Float or Int slot that reads 1 when left out. history (states with child states): entered again after being left, resume the child it left (shallow) or the whole path below it (deep).</xs:documentation></xs:annotation>

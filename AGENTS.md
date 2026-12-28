@@ -5,12 +5,12 @@ relative to this plugin. A host project's own `AGENTS.md` / `CLAUDE.md` rules ap
 
 ## What this is
 
-A deterministic, XML-authored agent behavior plugin for Unreal Engine 5.6–5.8: a strict XML v1 compiler, a
+A deterministic, XML-authored agent behavior plugin for Unreal Engine 5.8 and 5.9: a strict XML v1 compiler, a
 registry of native nodes, a hierarchical state machine with procedure trees, a bounded recorder, an
 Unreal host (`AdamskAIHost`) and a headless validator. Product: [README.md](README.md); runtime contract
 (ownership, bounds, tick order, modules): [docs/contract.md](docs/contract.md).
-Version 0.5.0 is verified on Linux and Win64, packaged and networked on Win64; Android is built and smoke-run
-on an emulator; Mac is not built. Status and everything still left: [docs/dev/roadmap.md](docs/dev/roadmap.md).
+Version 0.6.0 is verified on Linux with 5.8 and 5.9 (`Tools/check_plugin.py`); 0.5.0 was verified on Win64 with 5.8,
+packaged and networked, and built for Android and smoke-run on an emulator; Mac is not built. Status and everything still left: [docs/dev/roadmap.md](docs/dev/roadmap.md).
 
 ## Rules that prevent most mistakes
 
@@ -55,7 +55,8 @@ script as `powershell -ExecutionPolicy Bypass -File Plugins\AdamskAI\Tools\<scri
 | Every valid file against the generated XML Schemas (after a language change) | `adsk_schema_check.sh` | `adsk_schema_check_win64.ps1` |
 | `AdamskAI.*` automation tests | `adsk_test.sh [filter]` | `adsk_test_win64.ps1 [filter]` |
 | Every module without unity and PCH | `adsk_strict_includes.sh` | `adsk_strict_includes_win64.ps1` |
-| The plugin alone, outside any project | `adsk_host_check.sh` | `adsk_buildplugin_win64.ps1` |
+| The plugin alone, outside any project: editor, Development and Shipping builds and the tests | `python3 Tools/check_plugin.py --engine <root> --filter AdamskAI. --filter AdamskAIWorld.` | the same command |
+| The plugin alone in an empty host, with validation and strict includes | `adsk_host_check.sh` | `adsk_buildplugin_win64.ps1` |
 | Benchmarks against this machine's baseline and the ceilings | `adsk_perf_compare.sh` | `adsk_perf_compare_win64.ps1` |
 | What AdamskAI adds to and keeps out of the cook | — (the Linux project checks its own cook) | `adsk_cook_check_win64.ps1` |
 | The scripts' own failure paths and exit codes | `adsk_selftest.sh [--static]` | `adsk_selftest_win64.ps1` |

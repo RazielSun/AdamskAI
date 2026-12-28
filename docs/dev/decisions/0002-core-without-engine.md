@@ -2,7 +2,7 @@
 
 Status: Accepted, 2026-10-27
 Evidence: [Source/AdamskAI/AdamskAI.Build.cs], [Tools/lib/adsk_check.py]
-Commits: SimpleCommando fe277f8 (first enforced as `core-engine-free` in `adsk_check`)
+Commits: fe277f8 in the host project the plugin was developed in (first enforced as `core-engine-free` in `adsk_check`)
 
 ## Context
 

@@ -331,8 +331,9 @@ void UADSKBrainComponent::StartLogic()
 	const TOptional<FADSKSnapshot> Restore = MoveTemp(PendingRestore);
 	PendingRestore.Reset();
 	// A required Input a sensor writes must hold its first reading at the start.
-	SampleSensors();
 	EnterInstanceCall();
+	SampleSensors();
+	if (!Instance) { LeaveInstanceCall(); return; }
 	const FADSKStartReport Report = Restore.IsSet() ? Instance->Start(Restore.GetValue()) : Instance->Start();
 	LeaveInstanceCall();
 	if (!Report.Dropped.IsEmpty())
@@ -411,6 +412,8 @@ EAILogicResuming::Type UADSKBrainComponent::ResumeLogic(const FString& Reason)
 	// The base restarts instead when a resource lock asked for it; RestartLogic clears the pause itself.
 	const EAILogicResuming::Type Result = Super::ResumeLogic(Reason);
 	if (State == EADSKBrainState::Paused) State = EADSKBrainState::Running;
+	// The auto clock restarts here: the paused interval is not the brain's time.
+	if (const UWorld* World = GetWorld()) LastAutoTickTime = World->GetTimeSeconds();
 	WakeUp();
 	return Result;
 }
@@ -420,6 +423,8 @@ void UADSKBrainComponent::TickBrain(float DeltaTime)
 	TRACE_CPUPROFILER_EVENT_SCOPE(UADSKBrainComponent::TickBrain);
 	SCOPE_CYCLE_COUNTER(STAT_ADSKBrainTick);
 	CSV_SCOPED_TIMING_STAT(AdamskAI, BrainTick);
+	// paused time is dropped, and the active time gathered before the pause is kept for the resume.
+	if (State == EADSKBrainState::Paused) { return; }
 	// Asleep, the time is kept for the tick that wakes it, so every timer sees the same total as at full rate.
 	SleptTime += DeltaTime;
 	// Woken early by the engine (a dilated host): re-arm for the rest of the sleep.
@@ -456,13 +461,16 @@ bool UADSKBrainComponent::BeginBrainTick()
 		OnPreTick.Broadcast();
 	}
 	if (State != EADSKBrainState::Running || !Instance) { return false; }
-	SampleSensors();
+	// Sensors are external code: inside the call guard, a stop or reload they cause is deferred like a node's.
 	EnterInstanceCall();
+	SampleSensors();
+	if (State != EADSKBrainState::Running || !Instance || !Instance->IsRunning()) { LeaveInstanceCall(); return false; }
 	return true;
 }
 
 void UADSKBrainComponent::SampleSensors()
 {
+	const FADSKInstance* Sampled = Instance.Get();
 	const FADSKDefinition& Definition = *Instance->GetDefinition();
 	if (Definition.GetSensors().IsEmpty()) { return; }
 	TRACE_CPUPROFILER_EVENT_SCOPE(UADSKBrainComponent::SampleSensors);
@@ -489,6 +497,7 @@ void UADSKBrainComponent::SampleSensors()
 		Params.Node = NodeIndex;
 		FADSKNodeContext Context(Params);
 		Node.Descriptor->OnSample(Context);
+		if (Instance.Get() != Sampled) { return; }
 		for (int32 Port = 0; Port < Node.PortCount; ++Port)
 		{
 			if (Node.Descriptor->Ports[Port].Direction == EADSKPortDirection::Out)
@@ -731,7 +740,7 @@ void UADSKBrainComponent::UnbindMove(FADSKActivationHandle Handle)
 	if (FADSKAsyncOp* Op = AsyncOps.Find(Handle)) { Op->MoveRequest = FAIRequestID::InvalidRequest; }
 }
 
-EADSKAsyncCompletion UADSKBrainComponent::CompleteAsync(FADSKActivationHandle Handle, EADSKNodeStatus Status, TOptional<FADSKValue> Payload)
+EADSKAsyncCompletion UADSKBrainComponent::CompleteAsync(FADSKActivationHandle Handle, EADSKNodeStatus Status, TOptional<FADSKValue> Payload, const FADSKResultDetail& Detail)
 {
 	ADSK_CHECK_GAME_THREAD();
 	if (!ensureMsgf(Status != EADSKNodeStatus::Running, TEXT("CompleteAsync cannot complete with Running"))) { return EADSKAsyncCompletion::Stale; }
@@ -739,7 +748,7 @@ EADSKAsyncCompletion UADSKBrainComponent::CompleteAsync(FADSKActivationHandle Ha
 	if (Op && !Op->Result.IsSet())
 	{
 		if (!Instance) { return EADSKAsyncCompletion::NotRunning; }
-		switch (Instance->PostActionResult(Handle, Status))
+		switch (Instance->PostActionResult(Handle, Status, Detail))
 		{
 		case EADSKInputResult::Accepted:
 			Op->Result = Status;
@@ -755,7 +764,7 @@ EADSKAsyncCompletion UADSKBrainComponent::CompleteAsync(FADSKActivationHandle Ha
 	++StaleAsyncCompletions;
 	UE_LOG(LogAdamskAIHost, Verbose, TEXT("stale async completion for activation %u.%u"), Handle.Generation, Handle.ActivationId);
 	// Still post it, so the core records ResultStale or ResultDuplicate on the next tick.
-	if (Instance && Instance->IsRunning()) { Instance->PostActionResult(Handle, Status); }
+	if (Instance && Instance->IsRunning()) { Instance->PostActionResult(Handle, Status, Detail); }
 	return EADSKAsyncCompletion::Stale;
 }
 
@@ -793,7 +802,8 @@ void UADSKBrainComponent::OnMoveCompleted(FAIRequestID RequestId, EPathFollowing
 	const FADSKActivationHandle Handle = Op->Handle;
 	// The tag clears now, not on the next tick: a finished navigation cannot be aborted by the later cancel.
 	Op->MoveRequest = FAIRequestID::InvalidRequest;
-	CompleteAsync(Handle, Result == EPathFollowingResult::Success ? EADSKNodeStatus::Succeeded : EADSKNodeStatus::Failed);
+	CompleteAsync(Handle, Result == EPathFollowingResult::Success ? EADSKNodeStatus::Succeeded : EADSKNodeStatus::Failed, {},
+		{FName(FString(TEXT("move-")) + StaticEnum<EPathFollowingResult::Type>()->GetNameStringByValue(Result).ToLower())});
 }
 
 void UADSKBrainComponent::Cleanup()

@@ -2,7 +2,7 @@
 
 Date: 2026-11-09
 Machine: AMD Ryzen 7 8845HS, Linux 7.0, UE 5.8.4 (bundled clang 20.1.8 toolchain), python3, xmllint
-Commit: plugin 9af8ad5 plus the working tree that adds `adsk_selftest.sh`; host project SimpleCommando 22c4904,
+Commit: plugin 9af8ad5 plus the working tree that adds `adsk_selftest.sh`; host project 22c4904 (the game the plugin was developed in),
 editor target built before the run, no editor running
 
 ## Command

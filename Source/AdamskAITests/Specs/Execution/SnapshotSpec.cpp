@@ -136,6 +136,22 @@ TEST_CLASS_WITH_FLAGS(FSnapshotSpec, "AdamskAI.Execution.Snapshot",
 		ADSK_ASSERT(Restored.PathIs({TEXT("m"), TEXT("idle")}));
 	}
 
+	TEST_METHOD(ARestoredPendingChangeIsDueAtOnce)
+	{
+		// a restored baseline behind its slot must not let the brain sleep on the change.
+		FADSKTestRuntime Original(Agent());
+		Original.Instance->Start();
+		Original.Instance->EnqueueEvent(TEXT("Touch"), {ADSKParam(TEXT("W"), FADSKValue::MakeInt(3))});
+		Original.Instance->Tick(0.f);
+		FADSKSnapshot Pending;
+		Original.Instance->CaptureSnapshot(Pending);
+		// Restored into a state whose only work is a long wait.
+		Pending.StatePath = {TEXT("m"), TEXT("work"), TEXT("inner")};
+		FADSKTestRuntime Restored(Agent());
+		Restored.Instance->Start(Pending);
+		ASSERT_THAT(IsTrue(Restored.Instance->GetNextWake() == 0.f, FString::SanitizeFloat(Restored.Instance->GetNextWake())));
+	}
+
 	TEST_METHOD(StopAndCaptureKeepsWhatTheCancelledNodesWrote)
 	{
 		// The cooldown's child is still running when the brain stops, as at a live reload mid-attack.

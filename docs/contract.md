@@ -108,7 +108,7 @@ Recorder storage is bounded. Overflow is represented by one oldest `Gap` whose `
 equals all records it replaces; newest records remain. Recorder absence, capacity and overflow
 never enter runtime branches.
 
-Tests live in this plugin: the `AdamskAITests` `DeveloperTool` module
+Tests live in this plugin: the `AdamskAITests` `Editor` module
 (`Source/AdamskAITests/Specs/<Area>/`, shared non-registering helpers in `Specs/Support`) registers
 `AdamskAI.<Area>.*`. Run them with `Tools/adsk_test.sh` (Windows: `adsk_test_win64.ps1`), which hands
 over to the host project's own test runner when it has one (`--standalone` forces the plugin's runner).

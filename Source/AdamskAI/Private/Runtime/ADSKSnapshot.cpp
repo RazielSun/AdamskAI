@@ -131,6 +131,8 @@ void FADSKInstance::FImpl::Restore(const FADSKSnapshot& Snapshot, TArray<FString
 		{
 			ChangeSeen[Index] = Value;
 		}
+		// a restored baseline behind its slot is a change still to raise; the brain must not sleep on it.
+		if (ChangeSeen[Index] != Slots[Event.ChangeSlot]) bSlotWrittenThisTick = true;
 	}
 	for (const FADSKSnapshotNodeState& Saved : Snapshot.NodeStates)
 	{

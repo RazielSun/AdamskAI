@@ -8,7 +8,7 @@ hit. The general deployment steps are in [setup.md](setup.md); which command pro
 
 | Need | Why | Verified with |
 |---|---|---|
-| Unreal Engine 5.6–5.8 (launcher or source build) | the target engine | 5.8.4 |
+| Unreal Engine 5.8 or 5.9 (launcher or source build) | the target engine | 5.8.4 (0.5.0) |
 | Visual Studio with the C++ game workload and an MSVC the engine accepts | UBT compiles with it | MSVC 14.51 (VS 18 / 2026) |
 | Python 3.8+ as `python` or `py -3` | `adsk_check` rules and the test verdict are shared Python | 3.11; the engine's own `Engine\Binaries\ThirdParty\Python3\Win64\python.exe` is the fallback |
 | Windows PowerShell 5.1 or PowerShell 7 | the `_win64.ps1` scripts; `adsk_schema_check_win64.ps1` uses .NET's `XmlSchemaSet`, so nothing else to install | 5.1 |
@@ -105,9 +105,9 @@ undoes one.
 
 Verified on UE 5.8.4 (2026-11-02): the plugin for arm64 and x64, a game's `libUnreal.so`, an ASTC APK with the
 behavior files in its UFS manifest, and a smoke run on an x86_64 emulator (`adsk.Status` shows a running brain).
-Not run: a real phone, Shipping, the test suite (`AdamskAITests` is a `DeveloperTool` module and stays out of games).
+Not run: a real phone, Shipping, the test suite (`AdamskAITests` is an `Editor` module and stays out of games).
 
-Needs the engine's Android target (5.8 launcher installs have it; 5.6 and 5.7 need it added in the launcher) and
+Needs the engine's Android target (5.8 launcher installs have it) and
 the versions in `Engine\Config\Android\Android_SDK.json`: JDK 17, NDK r27c, `android-36`, build-tools 36,
 cmake 3.22.1, platform-tools; `JAVA_HOME`, `ANDROID_HOME` and `NDKROOT` set. Android Studio is not needed: the
 command-line tools install all of it. An x86_64 emulator needs `bBuildForX8664=True` in the project's

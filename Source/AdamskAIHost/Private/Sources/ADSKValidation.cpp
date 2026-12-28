@@ -3,6 +3,7 @@
 #include "Sources/ADSKValidation.h"
 #include "Sources/ADSKBehaviorRoots.h"
 #include "Sources/ADSKSourcePath.h"
+#include "Settings/ADSKSettings.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -37,7 +38,35 @@ FADSKSourceReadResult FADSKValidation::ReadSource(const FADSKSourceLocation& Loc
 	if (Size < 0) { Out.bReadFailed = true; Out.ReportCode = TEXT("source-read"); Out.Result.Diagnostics.Add({EADSKDiagnosticCode::MissingRequired, EADSKSeverity::Error, Path, 0, NAME_None, ReadMessage}); return Out; }
 	if (Size > FADSKCompiler::MaxSourceBytes) { Out.Result.Diagnostics.Add({EADSKDiagnosticCode::LimitExceeded, EADSKSeverity::Error, Path, 0, NAME_None, TEXT("limit-exceeded")}); return Out; }
 	if (!FFileHelper::LoadFileToString(Out.Text, *Filename)) { Out.bReadFailed = true; Out.ReportCode = TEXT("source-read"); Out.Result.Diagnostics.Add({EADSKDiagnosticCode::MissingRequired, EADSKSeverity::Error, Path, 0, NAME_None, TEXT("source-read")}); return Out; }
-	Out.Result = FADSKCompiler::Compile(Path, Out.Text, Registry); return Out;
+	Out.Result = FADSKCompiler::Compile(Path, Out.Text, Registry, MakeImportReader(Location)); return Out;
+}
+
+FADSKSourceLocation FADSKValidation::LocateFile(const FString& Filename)
+{
+	FADSKSourceLocation Out;
+	Out.Filename = FPaths::ConvertRelativePathToFull(Filename);
+	FPaths::NormalizeFilename(Out.Filename);
+	FString Root = FPaths::ConvertRelativePathToFull(UADSKSettings::GetBehaviorRootDir());
+	FPaths::NormalizeDirectoryName(Root);
+	if (!Out.Filename.StartsWith(Root + TEXT("/"), ESearchCase::CaseSensitive)) Root = FPaths::GetPath(Out.Filename);
+	Out.Path = Out.Filename.RightChop(Root.Len() + 1);
+	return Out;
+}
+
+FADSKImportReader FADSKValidation::MakeImportReader(const FADSKSourceLocation& Location)
+{
+	// An import resolves in the importer's own root (its mount, or the behavior root); never across mounts.
+	FString Mount, InRoot = Location.Path;
+	FADSKSourcePath::SplitMount(Location.Path, Mount, InRoot);
+	if (Location.Filename.Len() <= InRoot.Len()) return FADSKImportReader();
+	const FString Root = Location.Filename.LeftChop(InRoot.Len() + 1);
+	return [Root](const FString& Src, FString& OutText)
+	{
+		FString Filename;
+		if (Src.StartsWith(TEXT("@")) || !FADSKSourcePath::Resolve(Root, Src, Filename)) return false;
+		const int64 Size = IFileManager::Get().FileSize(*Filename);
+		return Size >= 0 && Size <= FADSKCompiler::MaxSourceBytes && FFileHelper::LoadFileToString(OutText, *Filename);
+	};
 }
 
 TArray<FADSKSourceReadResult> FADSKValidation::ValidateFiles(const FString& Root, const TSharedRef<const FADSKNodeRegistry>& Registry)
@@ -47,6 +76,12 @@ TArray<FADSKSourceReadResult> FADSKValidation::ValidateFiles(const FString& Root
 	// The "*.xml" wildcard matches case-insensitively on Windows; a `Guard.XML` it finds is reported by ReadSource, never skipped.
 	for (const FString& File : Found) { FString Relative = File; FPaths::MakePathRelativeTo(Relative, *FullRoot); FString Normalized; if (FADSKSourcePath::Normalize(Relative, Normalized) || !Normalized.IsEmpty()) Paths.Add(MoveTemp(Normalized)); }
 	Paths.Sort(); TArray<FADSKSourceReadResult> Out;
-	for (const FString& Path : Paths) Out.Add(ReadSource(Root, Path, Registry));
+	for (const FString& Path : Paths)
+	{
+		// A library is checked through each behavior that imports it, never on its own.
+		FString Text; FString Filename;
+		if (FADSKSourcePath::Resolve(Root, Path, Filename) && FFileHelper::LoadFileToString(Text, *Filename) && FADSKCompiler::IsLibrary(Text)) continue;
+		Out.Add(ReadSource(Root, Path, Registry));
+	}
 	return Out;
 }

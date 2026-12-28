@@ -11,10 +11,10 @@ FADSKAsyncTicket::FADSKAsyncTicket(UADSKBrainComponent& InBrain, FADSKActivation
 {
 }
 
-EADSKAsyncCompletion FADSKAsyncTicket::Complete(EADSKNodeStatus Status, TOptional<FADSKValue> Payload) const
+EADSKAsyncCompletion FADSKAsyncTicket::Complete(EADSKNodeStatus Status, TOptional<FADSKValue> Payload, const FADSKResultDetail& Detail) const
 {
 	UADSKBrainComponent* Target = Brain.Get();
-	return Target ? Target->CompleteAsync(Handle, Status, MoveTemp(Payload)) : EADSKAsyncCompletion::NotRunning;
+	return Target ? Target->CompleteAsync(Handle, Status, MoveTemp(Payload), Detail) : EADSKAsyncCompletion::NotRunning;
 }
 
 bool FADSKAsyncTicket::SetCancel(TFunction<void()> Cancel) const

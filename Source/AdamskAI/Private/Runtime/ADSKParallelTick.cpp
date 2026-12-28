@@ -5,6 +5,7 @@
 #include "Async/ParallelFor.h"
 #include "Program/ADSKDefinition.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "Templates/UnrealTemplate.h"
 
 namespace ADSKParallelTickPrivate
 {
@@ -34,9 +35,11 @@ void FADSKParallelTick::Tick(TConstArrayView<FADSKInstance*> Instances, TConstAr
 	TRACE_CPUPROFILER_EVENT_SCOPE(FADSKParallelTick::Tick);
 	ADSK_CHECK_GAME_THREAD();
 	check(Instances.Num() == Deltas.Num() && Instances.Num() == OutResults.Num());
-	TArray<int32, TInlineAllocator<64>> Parallel;
-	TArray<int32, TInlineAllocator<64>> Serial;
-	TSet<const FADSKRecorder*, DefaultKeyFuncs<const FADSKRecorder*>, TInlineSetAllocator<64>> Recorders;
+	check(!bInTick);
+	TGuardValue<bool> InTick(bInTick, true);
+	Parallel.Reset();
+	Serial.Reset();
+	Recorders.Reset();
 	for (int32 Index = 0; Index < Instances.Num(); ++Index)
 	{
 		// Two instances writing one recorder from two workers would race on its ring; the second ticks serially.

@@ -11,6 +11,13 @@
 #include "CoreMinimal.h"
 #include "StructUtils/InstancedStruct.h"
 
+namespace ADSKImports
+{
+	/** Splices every root `Import`'s library trees into Document and removes the `Import`s. False on an error. */
+	bool Merge(FADSKXmlDocument& Document, const FString& Source, const FADSKImportReader& ReadImport,
+		TArray<FADSKDiagnostic>& Diagnostics);
+}
+
 namespace ADSKCompilerInternal
 {
 	struct FSlot

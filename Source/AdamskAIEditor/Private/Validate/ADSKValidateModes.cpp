@@ -118,10 +118,14 @@ namespace ADSKValidateModes
 				Outcome.Rows.Add(FADSKValidateReport::MakeRow(Display(Environment, Path), TEXT("error"), TEXT("source-read"), Message));
 				return;
 			}
-			FADSKSourceReadResult Result = FADSKValidation::ReadSource(FPaths::GetPath(Path), FPaths::GetCleanFilename(Path), Registry);
+			FString Text;
+			if (FFileHelper::LoadFileToString(Text, *Path) && FADSKCompiler::IsLibrary(Text)) { --Outcome.Files; return; }
+			const FADSKSourceLocation Location = FADSKValidation::LocateFile(Path);
+			const FString Base = Location.Filename.LeftChop(Location.Path.Len() + 1);
+			FADSKSourceReadResult Result = FADSKValidation::ReadSource(Location, Registry);
 			AppendAssetWarnings(Result);
-			FADSKValidateReport::AppendResult(Result, Display(Environment, FPaths::GetPath(Path)), Outcome.Rows);
-			FADSKValidateReport::AppendNotes(Result, Display(Environment, FPaths::GetPath(Path)), Outcome.Rows);
+			FADSKValidateReport::AppendResult(Result, Display(Environment, Base), Outcome.Rows);
+			FADSKValidateReport::AppendNotes(Result, Display(Environment, Base), Outcome.Rows);
 		}
 
 		void RunPaths(const FOptions& Options, const FADSKValidateEnvironment& Environment, FOutcome& Outcome)

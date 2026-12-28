@@ -1,9 +1,9 @@
 {
 	"FileVersion": 3,
-	"Version": 5,
-	"VersionName": "0.5.0",
+	"Version": 6,
+	"VersionName": "0.6.0",
 	"FriendlyName": "AdamskAI",
-	"Description": "Deterministic XML-authored agent behavior: hierarchical state machine, node registry and bounded recorder.",
+	"Description": "Agent behavior written as XML text for Unreal Engine 5.8 and 5.9: a statechart of modes with a tree in each, checked headlessly before play, reloaded live and replayed exactly from a seed.",
 	"Category": "AI",
 	"CreatedBy": "Aleksandr Kardakov",
 	"CreatedByURL": "https://github.com/RazielSun",
@@ -47,14 +47,15 @@
 		},
 		{
 			"Name": "AdamskAITests",
-			"Type": "DeveloperTool",
+			"Type": "Editor",
 			"LoadingPhase": "Default"
 		}
 	],
 	"Plugins": [
 		{
 			"Name": "CQTest",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [ "Editor" ]
 		}
 	]
 }

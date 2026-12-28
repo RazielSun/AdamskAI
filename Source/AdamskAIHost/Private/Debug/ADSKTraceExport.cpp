@@ -89,6 +89,12 @@ FADSKTraceExportResult FADSKTraceExport::Write(const UADSKBrainComponent& Brain,
 				if (Target != INDEX_NONE) Writer->WriteValue(TEXT("target"), State(Definition, Target));
 			}
 			if (Record.Handle.IsValid()) { Writer->WriteValue(TEXT("generation"), Record.Handle.Generation); Writer->WriteValue(TEXT("activation"), Record.Handle.ActivationId); }
+			if (Record.Detail.IsSet())
+			{
+				Writer->WriteValue(TEXT("detail"), Record.Detail.Code.ToString());
+				if (Record.Detail.Count != INDEX_NONE) Writer->WriteValue(TEXT("count"), Record.Detail.Count);
+				if (Record.Detail.Total != INDEX_NONE) Writer->WriteValue(TEXT("total"), Record.Detail.Total);
+			}
 			if (Record.LostCount) Writer->WriteValue(TEXT("lost"), static_cast<double>(Record.LostCount));
 			if (Record.bHasValue) WriteValue(Writer, Definition, Record.Value);
 		});

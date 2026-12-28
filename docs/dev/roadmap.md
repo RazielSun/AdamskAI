@@ -11,9 +11,10 @@ below predate that and are the only record of their runs.
 
 | Platform | Last run | Result |
 |---|---|---|
+| Linux, UE 5.9.0 and 5.8.4, clang | 2026-12-28 | 0.6.0 from the exported repository: `check_plugin.py --filter AdamskAI. --filter AdamskAIWorld.` on each engine (editor, Development and Shipping game in a project with only this plugin; 682 of 682 `AdamskAI.*`, 66 of 66 `AdamskAIWorld.*`); on 5.9.0 `adsk_all.sh` in that project and `BuildPlugin -StrictIncludes` for Linux; `Content/` regenerated with 5.8.4 there ([proof](proofs/2026-12-28-linux-check-plugin/README.md)) |
 | Win64, UE 5.8.4, MSVC 14.51 | 2026-10-31 | 0.5.0 in three host projects: build, check, validate, schema check, simulate, 656 `AdamskAI.*`, 63 `AdamskAIWorld.*`, game Development + Shipping; strict includes, `BuildPlugin -StrictIncludes`, cook check, `adsk_selftest_win64.ps1`; a 5-minute fuzzer soak; `-game -nullrhi` smoke of five project maps with no AdamskAI warning. 2026-11-01: packaged Development (pak) with brains starting from the pak, a packaged listen server and client (brains on the server only), MSVC static analysis clean, `AdamskAI.*` under ASan, a 30-minute fuzzer soak; a Shipping package running 5 minutes; live reload on a project map with the project's controller (keep-state, a rejected save, restore); 40 PIE map changes with no leaked brain, subsystem or UObject; 1000 managed brains for 14 minutes with flat memory |
-| Win64, UE 5.6.1 and 5.7.4 | 2026-11-02 | `BuildPlugin -StrictIncludes`, a host project build, 660 `AdamskAI.*`, 65 `AdamskAIWorld.*` each; no project XML, game targets or packaging |
-| Linux, UE 5.6.1, clang | 2026-11-02 | `adsk_host_check.sh` (build, check, validate, 660 `AdamskAI.*`, strict includes), 65 `AdamskAIWorld.*`; `Content/` regenerated with it, and 5.8.4 reads it (65/0) |
+| Win64, UE 5.6.1 and 5.7.4 (no longer supported) | 2026-11-02 | `BuildPlugin -StrictIncludes`, a host project build, 660 `AdamskAI.*`, 65 `AdamskAIWorld.*` each; no project XML, game targets or packaging |
+| Linux, UE 5.6.1, clang (no longer supported) | 2026-11-02 | `adsk_host_check.sh` (build, check, validate, 660 `AdamskAI.*`, strict includes), 65 `AdamskAIWorld.*`; `Content/` regenerated with it, and 5.8.4 reads it (65/0) |
 | Linux, UE 5.8.4, clang | 2026-10-31 | `adsk_all.sh --world` (check, validate, schema check, simulate, `AdamskAI.*`, `AdamskAIWorld.*`), `adsk_host_check.sh` (the plugin alone in an empty host: build, validate, `AdamskAI.*`, strict includes); a 30-minute fuzzer soak: 15.2 million mutants, 948,470 compiled and ran, none broke a rule |
 | Android, UE 5.8.4, NDK r27c (built on Win64) | 2026-11-02 | `BuildPlugin -TargetPlatforms=Win64+Android -StrictIncludes`; a ThirdPersonGame `libUnreal.so` for arm64 and x64; an ASTC APK with the project XML in the UFS manifest; on an x86_64 emulator (Android 16) `adsk.Status` shows a running brain, no ensure or crash. Not run: a phone, Shipping, the test suite |
 | Mac | never | — |
@@ -76,15 +77,15 @@ fresh [comparison.md](../comparison.md). Delete a line when it lands.
 3. **On a trigger only.** K8, R1, K10, H8, H9.
 4. **The next release** after 0.5.0 (next section), with speed, determinism and coverage numbers for the comparison.
 
-## Owed by the 0.5.0 release
+## Owed by the 0.6.0 release
 
-0.5.0 is the first release from the plugin's own repository (github.com/RazielSun/AdamskAI), published from a
-snapshot of the host project's tree without its history. What it did not get yet, in order; delete a row when done.
+0.6.0 (2026-12-28) supports Unreal Engine 5.8 and 5.9 only and was checked on Linux. What it did not get yet, in
+order; delete a row when done.
 
 | Step | Details |
 |---|---|
-| CI | GitHub Actions running `adsk_check.sh` and a Markdown link check, both engine-free; building and testing need an Unreal Engine on a self-hosted runner, which a free runner does not have |
-| README picture | a capture of the demo ([demo.md](../demo.md)): `adsk.Demo Squad` or `Tokens` with labels, and the Fleet line |
+| Win64 | `python3 Tools/check_plugin.py` on 5.8 and 5.9, then the 0.5.0 Win64 runs in "Verified so far" (packaged Development and Shipping, cook check, listen server) on this tree |
+| CI link check | a Markdown link check beside `adsk_check.sh` in `.github/workflows/checks.yml`; building and testing need an Unreal Engine on a self-hosted runner, which a free runner does not have |
 | Mac | the build in "Checks that need a person or another machine" |
 
 ## Open proposals
@@ -97,7 +98,6 @@ Each needs a maintainer's yes or no; the recommendation is in the last column.
 | B6 | One monitor interface (recorder, Visual Logger, Insights, debugger as subscribers) and an execution gate for breakpoints such as `file:node:enter`, keeping the debugger out of the runtime | when a breakpoint is first wanted |
 | B7 | A save-and-restore round trip after every tick of every golden trace. A restore restarts the leaf state's tree, so records diverge by design; comparing state paths and Locals at quiet points is possible. `AdamskAI.Fuzz.Compiler` already restarts every mutant from snapshots | only if snapshot bugs show up |
 | B11 | `AdamskAIDemo` as a `DeveloperTool` module, or denied to `Game` targets: today it is allowed in Development game builds, adds the `adsk.Demo*` commands and mounts `@AdskDemo` on `Plugins/AdamskAI/Demo`, which is never staged | yes; setup.md already keeps `/AdamskAI/Demo` out of the cook |
-| B10 | `RunEQS` item counts in the trace: an empty query records how many items were generated and passed (today only the Visual Logger's `LogEQS` entry has them). Needs a reason or payload on async completions through the core | yes, at the next EQS investigation |
 
 `Examples/chase_and_wait.xml` declares `Home` and `Reach` but nothing reads them (`note unread-input`); dropping them
 changes its golden trace and compat tables.
@@ -159,6 +159,8 @@ Core changes, each with what a file does until then:
 | R1 | Parallel regions in the state machine (SCXML `<parallel>`, HFSM2 orthogonal regions): one active leaf and tree per region | two independent machines in one agent (alertness beside movement) | nested `SimpleParallel`, or two brains | 1–3 weeks | a mode that nested parallels can no longer express readably |
 | K13 | Eventless transitions: an `On` with `if` and no event, taken when its condition holds after the tree ends | a Behavior Tree root selector ported as it is (Lyra's bot) | a `decide` state whose `tree.success` and `tree.failure` handlers dispatch: one extra tick per decision and dispatcher lines | 1–2 days | a recipe "port a BT root selector" turns out too clumsy; write the recipe first |
 | K10 | Snapshots on disk: a host helper (or an `IADSKHostServices` hook) that serializes `FADSKSnapshot` and maps its Object ids to something stable (an actor GUID, a soft path) and back | save games | the project serializes the snapshot and maps the ids itself | about 1 day | the first project with save games |
+| DB1 | Host-supplied debug label: a short name and one extra line per brain, shown by `adsk.Labels`, the Gameplay Debugger and `FADSKBrainDebugRow` | a project's callsign and stage over each pawn without a second label system | the project draws its own strings beside the plugin's | 1 day | a game project's playtest debug (its enemy AI model spec) |
+| DB2 | `required` on an event declaration: `adsk_validate` notes every leaf state with no handler for it on its path to the root (today `unhandled-event` only covers an event with no handler anywhere) | deaf states found before play | a script over the XML: `rifle_grunt.xml` handles `Damaged` in 12 of 40 leaf states | 1–2 days, a language change | a game project's enemy AI model spec, 2026-12-12 |
 
 Host features:
 
@@ -219,7 +221,7 @@ the one before it.
 | # | Feature | What it unlocks | Until then | Cost | Take it when |
 |---|---|---|---|---|---|
 | D1 | Check what `adsk.DumpTrace` keeps against what a replay needs: every Input write with its value, events with parameters, each tick's delta, the seed, when each host leaf finished and how, and Object values as stable ids. Write down what is missing | knowing how far D2 is | the manual recipe in [debugging.md](../debugging.md#networked-games): seed plus the dump, read by a person | an hour or two | before any other row |
-| D2 | `adsk_replay`: a dump becomes an `adsk_simulate` scenario (Inputs and events at their ticks, host leaves finishing when and how they did), runs headless and diffs its trace with the dump. Proved on a recorded `adsk.Demo Chase` run with an empty diff, then on a SimpleCommando enemy | a bug from a play session reproduced offline and kept as a test; determinism proved on a real game run, not only on examples | `adsk_simulate` scenarios written by hand | 2–3 days | the first bug that only shows in play, or the owner's call |
+| D2 | `adsk_replay`: a dump becomes an `adsk_simulate` scenario (Inputs and events at their ticks, host leaves finishing when and how they did), runs headless and diffs its trace with the dump. Proved on a recorded `adsk.Demo Chase` run with an empty diff, then on an enemy of a real game | a bug from a play session reproduced offline and kept as a test; determinism proved on a real game run, not only on examples | `adsk_simulate` scenarios written by hand | 2–3 days | the first bug that only shows in play, or the owner's call |
 | D3 | A whole run recorded from its start: `adsk.Record <address> on\|off` streams one brain's records to a file instead of the 256-record ring, which drops the oldest into a `Gap` | D2 on runs longer than a few seconds | `RecorderCapacity` raised for the session | about 1 day | D2 meets a `Gap` |
 | D4 | A trace viewer: a static HTML page from a trace or dump, one lane per agent with its states over time; a click shows the Inputs at that tick, the transition taken and the condition value it read; two traces side by side show where they diverge | reading "why did it do that" without the log; pictures for the README and posts | `grep transition-taken` on the trace | 2–3 days | after D2, or earlier for the docs and marketing |
 | D5 | Rewind to tick N: replay to N from the start, or from the nearest snapshot taken on a state entry (a snapshot restarts the leaf tree, K11, so only entries are exact), and step forward one tick at a time with the state, Locals and node statuses shown | stepping through a decision like a debugger | replaying the whole run and reading the records | 2–3 days on top of D2 | after D2 and D4 |

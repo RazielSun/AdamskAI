@@ -233,6 +233,8 @@ public:
 	const FString& GetSourceName() const { return SourceName; }
 	const FString& GetAgentId() const { return AgentId; }
 	const FSHAHash& GetSourceHash() const { return SourceHash; }
+	/** The libraries this behavior imports, as authored in its `<Import src>`s. */
+	const TArray<FString>& GetImports() const { return Imports; }
 	const FSHAHash& GetCatalogueFingerprint() const { return CatalogueFingerprint; }
 	const FSHAHash& GetCompositeHash() const { return CompositeHash; }
 	FString GetCatalogueFingerprintHex() const { return CatalogueFingerprint.ToString().ToLower(); }
@@ -288,6 +290,7 @@ private:
 	FString SourceName;
 	FString AgentId;
 	FSHAHash SourceHash;
+	TArray<FString> Imports;
 	FSHAHash CatalogueFingerprint;
 	FSHAHash CompositeHash;
 	int32 LanguageVersion = 1;

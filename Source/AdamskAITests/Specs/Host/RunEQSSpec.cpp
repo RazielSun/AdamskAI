@@ -91,6 +91,14 @@ namespace FRunEQSSpecPrivate
 		}
 
 		int32 Pending() const { return Brain->GetAsyncOps().GetOps().Num(); }
+		FString ResultLine() const
+		{
+			for (const FADSKRecord& Record : Brain->GetRecorder()->Snapshot())
+			{
+				if (Record.Kind == EADSKRecordKind::ResultAccepted) { return ADSK::FormatRecord(*Brain->GetDefinition(), Record); }
+			}
+			return FString();
+		}
 		FVector Point() const { FADSKValue Value; Brain->GetInstance()->GetValue(TEXT("P"), Value); return Value.Vector; }
 	};
 }
@@ -135,6 +143,21 @@ TEST_CLASS_WITH_FLAGS(FRunEQSSpec, "AdamskAI.Host.RunEQS",
 		ASSERT_THAT(IsTrue(F.Point().IsZero(), F.Point().ToString()));
 		ASSERT_THAT(AreEqual(0, F.Pending()));
 		ASSERT_THAT(AreEqual(0, F.Aborts));
+	}
+
+	TEST_METHOD(TheResultRecordCountsItemsPassedOutOfGenerated)
+	{
+		FFixture F;
+		F.Brain->StartLogic();
+		FEnvQueryResult Empty(EEnvQueryStatus::Success);
+		Empty.ItemType = UEnvQueryItemType_Point::StaticClass();
+		Empty.RawData.SetNumZeroed(sizeof(FNavLocation) * 34);
+		F.Finish(Empty);
+		F.Brain->TickBrain(0.1f);
+		ASSERT_THAT(IsTrue(F.ResultLine().Contains(TEXT("detail=no-items 0/34")), F.ResultLine()));
+		const FADSKResultDetail Found = ADSKRunEQS::DescribeResult(MakeSuccess(FVector(1, 2, 3)));
+		ASSERT_THAT(AreEqual(FString(TEXT("found 1/1")), FString::Printf(TEXT("%s %d/%d"), *Found.Code.ToString(), Found.Count, Found.Total)));
+		ASSERT_THAT(AreEqual(FString(TEXT("failed")), ADSKRunEQS::DescribeResult(FEnvQueryResult(EEnvQueryStatus::Failed)).Code.ToString()));
 	}
 
 	TEST_METHOD(StartFailureRemovesThePartialEntry)

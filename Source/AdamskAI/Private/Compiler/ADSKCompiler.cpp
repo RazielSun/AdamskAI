@@ -50,6 +50,20 @@ using namespace ADSKCompilerInternal;
 FADSKCompileResult FADSKCompiler::Compile(
 	const FString& SourceName, const FString& Text, const TSharedRef<const FADSKNodeRegistry>& Registry)
 {
+	return Compile(SourceName, Text, Registry, FADSKImportReader());
+}
+
+bool FADSKCompiler::IsLibrary(const FString& Text)
+{
+	FADSKXmlDocument Document;
+	TArray<FADSKDiagnostic> Ignored;
+	return ADSKXml::Read(TEXT("library"), Text, Document, Ignored)
+		&& Document.Elements[0].Name.Equals(TEXT("Library"), ESearchCase::CaseSensitive);
+}
+
+FADSKCompileResult FADSKCompiler::Compile(const FString& SourceName, const FString& Text,
+	const TSharedRef<const FADSKNodeRegistry>& Registry, const FADSKImportReader& ReadImport)
+{
 	TRACE_CPUPROFILER_EVENT_SCOPE(FADSKCompiler::Compile);
 	LLM_SCOPE_BYTAG(AdamskAI);
 	FADSKCompileResult Result;
@@ -67,6 +81,10 @@ FADSKCompileResult FADSKCompiler::Compile(
 		return Result;
 	}
 	if (!CheckRoot(Document, SourceName, Result.Diagnostics))
+	{
+		return Result;
+	}
+	if (!ADSKImports::Merge(Document, SourceName, ReadImport, Result.Diagnostics))
 	{
 		return Result;
 	}

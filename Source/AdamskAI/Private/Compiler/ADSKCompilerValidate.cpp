@@ -25,8 +25,9 @@ namespace ADSKCompilerInternal
 		FADSKDiagnostic& Diagnostic = Diagnostics.AddDefaulted_GetRef();
 		Diagnostic.Code = Code;
 		Diagnostic.Severity = Severity;
-		Diagnostic.Source = Source;
-		Diagnostic.Line = Line;
+		const int32 Import = ADSKXml::ImportIndex(Line);
+		Diagnostic.Source = Document.ImportSources.IsValidIndex(Import) ? Document.ImportSources[Import] : Source;
+		Diagnostic.Line = ADSKXml::LocalLine(Line);
 		Diagnostic.NodeId = NodeId.IsEmpty() ? NAME_None : FName(*NodeId);
 		Diagnostic.Message = Message;
 	}
@@ -338,7 +339,10 @@ namespace ADSKCompilerValidatePrivate
 				return false;
 			}
 		}
-		const int64 Parsed = Text.Len() - Start > 12 ? MAX_int64 : FCString::Atoi64(*Text);
+		// Leading zeros carry no magnitude (the core parser accepts them too).
+		int32 First = Start;
+		while (First < Text.Len() - 1 && Text[First] == TEXT('0')) ++First;
+		const int64 Parsed = Text.Len() - First > 12 ? MAX_int64 : (Start ? -1 : 1) * FCString::Atoi64(*Text.Mid(First));
 		if (Parsed > MAX_int32 || Parsed < MIN_int32)
 		{
 			bOutOfRange = true;

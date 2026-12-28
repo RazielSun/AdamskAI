@@ -14,6 +14,7 @@ public class AdamskAITests : ModuleRules
 		// Specs include their shared helpers as "Support/<Header>.h".
 		PrivateIncludePaths.Add(System.IO.Path.Combine(ModuleDirectory, "Specs"));
 
+		// An Editor module: the specs run in the editor only, so no game target compiles them or needs CQTest.
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Core",
@@ -23,6 +24,8 @@ public class AdamskAITests : ModuleRules
 			"AdamskAI",
 			"AdamskAIHost",
 			"AdamskAIDemo",
+			// The commandlet and its report writer.
+			"AdamskAIEditor",
 			// The world specs drive Act and HoldToken through test performers; the demo specs run the demo scenes.
 			"AIModule",
 			// The AdamskAIWorld.* specs wait for the test map's navmesh and lock AI logic with a gameplay task.
@@ -33,25 +36,20 @@ public class AdamskAITests : ModuleRules
 			"Json",
 			"GameplayTags",
 			// The Insights smoke test toggles AdamskAI's trace channel.
-			"TraceLog"
+			"TraceLog",
+			// FFileChangeData, which the live-reload specs feed in.
+			"DirectoryWatcher",
+			// The test content generator: a new map, a brush for its nav bounds, saving it and the EQS assets.
+			"UnrealEd",
+			"AssetRegistry",
+			// CQTest's PIE network component replicates through Iris in its header templates.
+			"IrisCore"
 		});
 
-		// The commandlet and its report writer exist only in editor builds; the game target never links them.
-		if (Target.bBuildEditor)
+		// The dedicated-server spec reads the AdamskAI category's lines from the client's replicator.
+		if (Target.bUseGameplayDebugger)
 		{
-			PrivateDependencyModuleNames.Add("AdamskAIEditor");
-			// FFileChangeData, which the live-reload specs feed in.
-			PrivateDependencyModuleNames.Add("DirectoryWatcher");
-			// The test content generator: a new map, a brush for its nav bounds, saving it and the EQS assets.
-			PrivateDependencyModuleNames.Add("UnrealEd");
-			PrivateDependencyModuleNames.Add("AssetRegistry");
-			// CQTest's PIE network component replicates through Iris in its header templates.
-			PrivateDependencyModuleNames.Add("IrisCore");
-			// The dedicated-server spec reads the AdamskAI category's lines from the client's replicator.
-			if (Target.bUseGameplayDebugger)
-			{
-				PrivateDependencyModuleNames.Add("GameplayDebugger");
-			}
+			PrivateDependencyModuleNames.Add("GameplayDebugger");
 		}
 	}
 }

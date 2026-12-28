@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Runtime/ADSKParallelTick.h"
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
@@ -45,11 +46,14 @@ private:
 		/** In [0, 1): the share of an interval before the first tick, so equal rates do not all tick in one frame. */
 		float Phase = 0.f;
 		bool bTicked = false;
+		/** The brain's generation the time belongs to; a restart starts it again. */
+		uint32 Generation = 0;
 	};
 	struct FManagedDue
 	{
 		int32 Index = INDEX_NONE;
 		float Delta = 0.f;
+		uint32 Generation = 0;
 	};
 
 	TArray<FManagedBrain> Managed;
@@ -62,5 +66,6 @@ private:
 	TArray<FADSKInstance*> InstanceScratch;
 	TArray<float> DeltaScratch;
 	TArray<EADSKTickResult> ResultScratch;
+	FADSKParallelTick ParallelTick;
 	FADSKManagedTickStats Stats;
 };

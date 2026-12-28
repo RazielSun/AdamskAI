@@ -43,21 +43,17 @@ adsk_resolve_project() {
 			return 2
 		fi
 	else
+		# The Git root first (a project repository), else the nearest ancestor: a plugin cloned on its own into
+		# <project>/Plugins/AdamskAI is its own Git root and holds no .uproject.
 		root="$(git -C "$ADSK_PLUGIN_DIR" rev-parse --show-toplevel 2>/dev/null)" || root=""
-		if [ -n "$root" ]; then
-			uproject="$(_adsk_single_uproject "$root")" || {
-				adsk_err "the Git root '$root' does not hold exactly one .uproject; pass --project."
-				return 2
-			}
-		else
-			root="$ADSK_PLUGIN_DIR"
-			while [ "$root" != "/" ]; do
-				root="$(dirname "$root")"
-				uproject="$(_adsk_single_uproject "$root")" && break
-				uproject=""
-			done
-			[ -n "$uproject" ] || { adsk_err "no project found above the plugin; pass --project."; return 2; }
-		fi
+		uproject=""
+		[ -n "$root" ] && { uproject="$(_adsk_single_uproject "$root")" || uproject=""; }
+		root="$ADSK_PLUGIN_DIR"
+		while [ -z "$uproject" ] && [ "$root" != "/" ]; do
+			root="$(dirname "$root")"
+			uproject="$(_adsk_single_uproject "$root")" || uproject=""
+		done
+		[ -n "$uproject" ] || { adsk_err "no project found above the plugin; pass --project."; return 2; }
 	fi
 	ADSK_UPROJECT="$(cd "$(dirname "$uproject")" && pwd -P)/$(basename "$uproject")"
 	ADSK_PROJECT_ROOT="$(dirname "$ADSK_UPROJECT")"

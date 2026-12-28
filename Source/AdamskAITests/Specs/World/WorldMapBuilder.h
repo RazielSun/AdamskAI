@@ -13,14 +13,26 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Engine.h"
 #include "EngineUtils.h"
+#include "FileHelpers.h"
+#include "GameFramework/WorldSettings.h"
 #include "NavigationSystem.h"
+#include "Templates/UnrealTemplate.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavMesh/RecastNavMesh.h"
 
 /** What the map generators (AdamskAIWorld.Content, AdamskAIWorld.Demo.Content) share: blocks and a built navmesh. */
 namespace ADSKWorldMapBuilder
 {
+	/** A blank editor map whose world settings are the engine's, whatever class the host project configures. */
+	inline UWorld* NewEngineMap()
+	{
+		// A new world spawns GEngine->WorldSettingsClass; a project's own class would make the saved map import its module.
+		TGuardValue<TSubclassOf<AWorldSettings>> EngineSettings(GEngine->WorldSettingsClass, AWorldSettings::StaticClass());
+		return UEditorLoadingAndSavingUtils::NewBlankMap(false);
+	}
+
 	/** A cube mesh actor centred at Center, Size in cm (the engine cube is 100 cm). */
 	inline AStaticMeshActor* Block(UWorld& World, UStaticMesh* Cube, const TCHAR* Label, const FVector& Center, const FVector& Size)
 	{

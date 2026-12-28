@@ -37,7 +37,7 @@ public:
 	 * Queues Event in every other member's brain after Delay; dropped if Sender is gone or left by then. Members whose
 	 * file lacks Event refuse it. False when Sender is in no group.
 	 */
-	bool Broadcast(const AActor& Sender, FName Event, float Delay, TConstArrayView<FADSKNamedValue> Parameters = {});
+	bool Broadcast(const AActor& Sender, const FString& Event, float Delay, TConstArrayView<FADSKNamedValue> Parameters = {});
 	/** The brain on Actor itself, or on its controller when Actor is a pawn; null when neither has one. */
 	static UADSKBrainComponent* FindBrain(const AActor* Actor);
 
@@ -68,7 +68,7 @@ private:
 
 	double Now() const;
 	const FGroup* FindGroupOf(const AActor& Member) const;
-	void Deliver(TWeakObjectPtr<const AActor> Sender, FName Group, FName Event, TConstArrayView<FADSKNamedValue> Parameters);
+	void Deliver(TWeakObjectPtr<const AActor> Sender, FName Group, const FString& Event, TConstArrayView<FADSKNamedValue> Parameters);
 
 	TMap<FName, FGroup> Groups;
 	TMap<TObjectKey<AActor>, FName> MemberGroups;

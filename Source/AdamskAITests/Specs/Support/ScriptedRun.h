@@ -5,6 +5,7 @@
 #include "Misc/FileHelper.h"
 #include "Nodes/ADSKBuiltinNodes.h"
 #include "Compiler/ADSKCompiler.h"
+#include "Sources/ADSKValidation.h"
 #include "Runtime/ADSKInstance.h"
 #include "Runtime/ADSKNodeRegistry.h"
 #include "Support/Golden.h"
@@ -67,7 +68,8 @@ struct FADSKScriptedRun
 		}
 		else
 		{
-			Result = FADSKCompiler::Compile(File, Text, FADSKScriptedCatalogue::Make(*Source, &Doubles));
+			Result = FADSKCompiler::Compile(File, Text, FADSKScriptedCatalogue::Make(*Source, &Doubles),
+				FADSKValidation::MakeImportReader(FADSKValidation::LocateFile(File)));
 			if (Result.Definition)
 			{
 				Definition = Result.Definition.ToSharedRef();

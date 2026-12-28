@@ -389,7 +389,7 @@ int32 ADSK::ParallelThreshold(const FString& Policy, int32 Children)
 	if (Policy.Equals(TEXT("all"), ESearchCase::CaseSensitive)) { return Children; }
 	if (Policy.Equals(TEXT("any"), ESearchCase::CaseSensitive)) { return Children > 0 ? 1 : 0; }
 	int32 Count = 0;
-	return Policy.IsNumeric() && LexTryParseString(Count, *Policy) && Count >= 1 ? FMath::Min(Count, Children) : 0;
+	return ADSK::TryParseInt(Policy, Count) && Count >= 1 ? FMath::Min(Count, Children) : 0;
 }
 
 namespace ADSKBuiltinNodesPrivate

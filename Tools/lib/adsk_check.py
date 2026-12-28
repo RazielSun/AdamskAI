@@ -170,6 +170,17 @@ if decisions.is_dir():
             elif not (plugin / cited.split("#", 1)[0]).exists() and cited not in conformance:
                 report(path, line_number, "decision-evidence", f"no file '{cited}' in the plugin")
 
+# Content/: generated assets import engine code only. A map loaded in a project is given that project's world settings
+# class, and saving it then would tie the plugin to the project's module.
+CONTENT_MODULES = {"CoreUObject", "Engine", "AIModule", "NavigationSystem", "PhysicsCore", "UnrealEd"}
+SCRIPT_IMPORT = re.compile(rb"/Script/([A-Za-z_][A-Za-z0-9_]*)")
+for path in sorted(p for p in (plugin / "Content").rglob("*") if p.suffix in (".uasset", ".umap")):
+    data = path.read_bytes()
+    if data.startswith(b"version https://git-lfs"):
+        continue  # not downloaded here; the public repository holds the file itself
+    for name in sorted({m.decode() for m in SCRIPT_IMPORT.findall(data)} - CONTENT_MODULES):
+        report(path, 1, "content-imports", f"imports /Script/{name}; regenerate it in a project without its own classes")
+
 for finding in findings:
     print(finding)
 print(f"{'FAIL' if findings else 'PASS'} adsk_check: {len(files)} files, {len(findings)} findings")

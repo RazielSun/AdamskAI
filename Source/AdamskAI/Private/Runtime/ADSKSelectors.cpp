@@ -14,7 +14,9 @@ FADSKProcedure::FGuardResult FADSKProcedure::EvaluateGuard(const FADSKActiveNode
 		&& ADSK::EvaluateTerms(Owner.Definition->GetConditionTerms().Slice(Node.FirstTerm, Node.TermCount), Owner.Slots);
 	// With `<When>`/`<Any>` terms no single slot tells the outcome, so the recorded value is the outcome itself.
 	Result.Raw = Node.TermCount == 0 ? Owner.Slots[Node.Condition.Slot] : FADSKValue::MakeBool(bHolds);
-	Result.bPass = bHolds != Node.Config.Get<FADSKGuardConfig>().bInvert;
+	// A Guard registered without a config never inverts (the registry rejects any other config struct).
+	const FADSKGuardConfig* Config = Node.Config.GetPtr<FADSKGuardConfig>();
+	Result.bPass = bHolds != (Config && Config->bInvert);
 	return Result;
 }
 

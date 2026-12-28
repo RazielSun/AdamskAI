@@ -107,8 +107,9 @@ private:
 	/** Locates the file on the game thread, then reads and compiles it on a worker. */
 	UE::Tasks::TTask<FADSKSourceReadResult> LaunchCompile(const FString& Path, const TSharedRef<const FADSKNodeRegistry>& Registry) const;
 	void AdvanceReloads(bool bWait);
-	void AdvancePrewarm(const FString& Path, FSourceRecord& Record, bool bWait);
-	static void LoadObjectPaths(const FString& Source, const FADSKDefinition& Definition, FSourceRecord& Record, TArray<TStrongObjectPtr<UObject>>& OutRefs);
+	void AdvancePrewarm(const FString& Path, bool bWait);
+	/** Loads and retains the definition's objects. Never holds a record across a load: loading may add sources. */
+	void LoadObjectPaths(const FString& Source, const FADSKDefinition& Definition, TArray<TStrongObjectPtr<UObject>>& OutRefs);
 	FString GetRoot() const;
 	TSharedPtr<const FADSKNodeRegistry> GetRegistry(FString& OutError) const;
 	void OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds);

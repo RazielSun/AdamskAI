@@ -179,7 +179,7 @@ namespace ADSKCompilerValidateStatesPrivate
 		for (FString& Part : Parts)
 		{
 			Part.TrimStartAndEndInline();
-			if (!IsTagName(Part))
+			if (!IsTagName(Part) || Part.Len() >= NAME_SIZE)
 			{
 				Context.Error(EADSKDiagnosticCode::OutOfRange, Element.Line, *FString::Printf(TEXT("'%s' is not a tag name (dotted segments of letters, digits and _)"), *Part));
 				continue;
@@ -287,6 +287,8 @@ namespace ADSKCompilerValidateStatesPrivate
 			RejectUnknownAttributes(Context, Element, {TEXT("id"), TEXT("initial"), TEXT("select"), TEXT("score"), TEXT("weight"), TEXT("bias")});
 			if (const FString* Initial = RequireAttribute(Context, Element, TEXT("initial")))
 			{
+				// an empty reference would pass and leave only the parent active.
+				if (Initial->IsEmpty()) Context.Error(EADSKDiagnosticCode::MissingRequired, Element.Line, TEXT("initial is empty"));
 				State.Initial = *Initial;
 			}
 		}
@@ -295,6 +297,8 @@ namespace ADSKCompilerValidateStatesPrivate
 			RejectUnknownAttributes(Context, Element, {TEXT("id"), TEXT("initial"), TEXT("tags"), TEXT("select"), TEXT("history"), TEXT("score"), TEXT("weight"), TEXT("bias")});
 			if (const FString* Initial = RequireAttribute(Context, Element, TEXT("initial")))
 			{
+				// an empty reference would pass and leave only the parent active.
+				if (Initial->IsEmpty()) Context.Error(EADSKDiagnosticCode::MissingRequired, Element.Line, TEXT("initial is empty"));
 				State.Initial = *Initial;
 			}
 		}

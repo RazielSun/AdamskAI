@@ -237,6 +237,14 @@ FString ADSK::FormatRecord(const FADSKDefinition& Definition, const FADSKRecord&
 	{
 		Line += FString::Printf(TEXT(" value=%s"), *ShowValue(Record.Value));
 	}
+	if (Record.Detail.IsSet())
+	{
+		Line += FString::Printf(TEXT(" detail=%s"), *Record.Detail.Code.ToString());
+		if (Record.Detail.Count != INDEX_NONE)
+		{
+			Line += Record.Detail.Total != INDEX_NONE ? FString::Printf(TEXT(" %d/%d"), Record.Detail.Count, Record.Detail.Total) : FString::Printf(TEXT(" %d"), Record.Detail.Count);
+		}
+	}
 	if (Record.LostCount != 0)
 	{
 		Line += FString::Printf(TEXT(" lost=%llu"), Record.LostCount);

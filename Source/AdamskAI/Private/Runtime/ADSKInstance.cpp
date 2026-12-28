@@ -100,7 +100,7 @@ void FADSKInstance::FImpl::RefreshTraceName()
 void FADSKInstance::FImpl::SlotWritten(int32 Node, int32 Slot, FADSKActivationHandle Handle)
 {
 	bSlotWrittenThisTick = true;
-	Record({.Kind = EADSKRecordKind::SlotWritten, .Node = Node, .Slot = Slot, .Handle = Handle, .bHasValue = true, .Value = Slots[Slot]});
+	if (Recorder) Record({.Kind = EADSKRecordKind::SlotWritten, .Node = Node, .Slot = Slot, .Handle = Handle, .bHasValue = true, .Value = Slots[Slot]});
 }
 
 void FADSKInstance::FImpl::ApplyPendingInputs()
@@ -266,7 +266,8 @@ EADSKInputResult FADSKInstance::EnqueueEvent(FADSKEventId Event, TConstArrayView
 	{
 		return Staged;
 	}
-	const EADSKInputResult Result = Impl->EnqueueInternal(Event.Event, 0);
+	// a host event is eligible from the next tick, also when posted inside this tick's dispatch.
+	const EADSKInputResult Result = Impl->EnqueueInternal(Event.Event, Impl->TickCount + 1);
 	if (Result == EADSKInputResult::Accepted) Impl->NotifyQueued();
 	return Result;
 }
@@ -292,7 +293,7 @@ EADSKInputResult FADSKInstance::FImpl::EnqueueInternal(int32 Event, uint64 Eligi
 	return EADSKInputResult::Accepted;
 }
 
-EADSKInputResult FADSKInstance::PostActionResult(FADSKActivationHandle Handle, EADSKNodeStatus Status)
+EADSKInputResult FADSKInstance::PostActionResult(FADSKActivationHandle Handle, EADSKNodeStatus Status, const FADSKResultDetail& Detail)
 {
 	ADSK_CHECK_GAME_THREAD();
 	if (!Impl->bRunning)
@@ -316,7 +317,7 @@ EADSKInputResult FADSKInstance::PostActionResult(FADSKActivationHandle Handle, E
 			return EADSKInputResult::QueueFull;
 		}
 	}
-	Impl->Results.Add({Handle, Status});
+	Impl->Results.Add({Handle, Status, Detail});
 	Impl->NotifyQueued();
 	return EADSKInputResult::Accepted;
 }
@@ -519,17 +520,17 @@ void FADSKInstance::FImpl::ApplyResults()
 		Seen.Add(Result.Handle);
 		if (bDuplicate)
 		{
-			Record({.Kind = EADSKRecordKind::ResultDuplicate, .Reason = EADSKRecordReason::DuplicateResult, .Handle = Result.Handle, .Status = Result.Status});
+			Record({.Kind = EADSKRecordKind::ResultDuplicate, .Reason = EADSKRecordReason::DuplicateResult, .Handle = Result.Handle, .Status = Result.Status, .Detail = Result.Detail});
 		}
 		else if (Procedure->IsCurrentRunningLeaf(Result.Handle))
 		{
 			LastAcceptedHandle = Result.Handle;
-			Record({.Kind = EADSKRecordKind::ResultAccepted, .Handle = Result.Handle, .Status = Result.Status});
+			Record({.Kind = EADSKRecordKind::ResultAccepted, .Handle = Result.Handle, .Status = Result.Status, .Detail = Result.Detail});
 			Procedure->ApplyResult(Result.Handle, Result.Status);
 		}
 		else
 		{
-			Record({.Kind = EADSKRecordKind::ResultStale, .Reason = EADSKRecordReason::StaleResult, .Handle = Result.Handle, .Status = Result.Status});
+			Record({.Kind = EADSKRecordKind::ResultStale, .Reason = EADSKRecordReason::StaleResult, .Handle = Result.Handle, .Status = Result.Status, .Detail = Result.Detail});
 		}
 	}
 	ResultsInFlight.Reset();
@@ -614,10 +615,8 @@ void FADSKInstance::StopImpl(FADSKSnapshot* OutSnapshot)
 	Impl->EventCount = 0;
 	Impl->Results.Reset();
 	Impl->Completion.Reset();
-	for (TOptional<FADSKValue>& Pending : Impl->PendingInputs)
-	{
-		Pending.Reset();
-	}
+	// inputs accepted but not yet applied stay the input's value for the next start.
+	Impl->PersistPendingInputs();
 	Impl->LastAcceptedHandle = {};
 	Impl->bHold = false;
 	Impl->bRunning = false;

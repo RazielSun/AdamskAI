@@ -63,6 +63,16 @@ ADAMSKAI_API const TCHAR* LexToString(EADSKRecordKind Kind);
 /** Kebab-case reason, e.g. `queue-full`. */
 ADAMSKAI_API const TCHAR* LexToString(EADSKRecordReason Reason);
 
+/** Why an async action ended, for the trace only: a short code and, when it counts something, Count of Total. */
+struct FADSKResultDetail
+{
+	FName Code;
+	int32 Count = INDEX_NONE;
+	int32 Total = INDEX_NONE;
+
+	bool IsSet() const { return !Code.IsNone(); }
+};
+
 struct FADSKRecord
 {
 	/** Assigned by the recorder; anything supplied by the caller is ignored. */
@@ -80,6 +90,8 @@ struct FADSKRecord
 	EADSKNodeStatus Status = EADSKNodeStatus::Running;
 	bool bHasValue = false;
 	FADSKValue Value;
+	/** Set on a result record when the host posted one; decisions never read it. */
+	FADSKResultDetail Detail;
 	/** Records this Gap stands for; zero for every other kind. */
 	uint64 LostCount = 0;
 };

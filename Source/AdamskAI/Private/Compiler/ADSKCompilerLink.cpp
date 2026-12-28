@@ -27,11 +27,11 @@ namespace ADSKCompilerLinkPrivate
 			Out.bRequired = Slot.bRequired;
 			Out.Default = Slot.Default;
 			Out.Enum = Slot.Enum;
-			Out.Line = Slot.Line;
+			Out.Line = ADSKXml::LocalLine(Slot.Line);
 		}
 		for (const FEventInfo& Event : Context.Events)
 		{
-			Events.Add({Event.Name, Event.Priority, Params.Num(), Event.Params.Num(), Event.bReserved, Event.ChangeSlot, Event.Line});
+			Events.Add({Event.Name, Event.Priority, Params.Num(), Event.Params.Num(), Event.bReserved, Event.ChangeSlot, ADSKXml::LocalLine(Event.Line)});
 			for (const FParam& Param : Event.Params)
 			{
 				Params.Add({Param.Name, Param.Type, Param.Enum});
@@ -57,7 +57,7 @@ namespace ADSKCompilerLinkPrivate
 			Linked.Initial = State.InitialState;
 			Linked.Depth = State.Depth;
 			Linked.RootNode = State.RootNode;
-			Linked.Line = State.Line;
+			Linked.Line = ADSKXml::LocalLine(State.Line);
 			Linked.Select = State.Select;
 			Linked.History = State.History;
 			Linked.bScored = State.bScored;
@@ -80,7 +80,7 @@ namespace ADSKCompilerLinkPrivate
 				Terms.Append(Transition.Terms);
 				Out.Chance = Transition.Chance;
 				Out.ChanceSlot = Transition.ChanceSlot;
-				Out.Line = Transition.Line;
+				Out.Line = ADSKXml::LocalLine(Transition.Line);
 				for (const FBind& Bind : Transition.Binds)
 				{
 					Binds.Add({Bind.Param, Bind.Slot});
@@ -98,7 +98,7 @@ namespace ADSKCompilerLinkPrivate
 			Linked.Descriptor = Node.Descriptor;
 			Linked.Id = FName(*Node.Id);
 			Linked.AuthoredId = Node.Id;
-			Linked.Line = Node.Line;
+			Linked.Line = ADSKXml::LocalLine(Node.Line);
 			Linked.Parent = Node.Parent;
 			Linked.FirstChild = Children.Num();
 			Linked.ChildCount = Node.Children.Num();
@@ -139,6 +139,7 @@ TSharedRef<const FADSKDefinition> ADSKLink::FLinker::Link(const FCompileContext&
 	Definition->SourceName = Context.Source;
 	Definition->AgentId = Context.AgentId;
 	Definition->SourceHash = Context.Document.SourceHash;
+	Definition->Imports = Context.Document.ImportSources;
 	Definition->CatalogueFingerprint = Context.Registry->GetCatalogueFingerprint();
 	uint8 CompositeBytes[sizeof(Definition->SourceHash.Hash) + sizeof(Definition->CatalogueFingerprint.Hash)];
 	FMemory::Memcpy(CompositeBytes, Definition->SourceHash.Hash, sizeof(Definition->SourceHash.Hash));
@@ -163,7 +164,7 @@ TSharedRef<const FADSKDefinition> ADSKLink::FLinker::Link(const FCompileContext&
 		Definition->ConditionTerms);
 	for (const FTree& Tree : Context.Trees)
 	{
-		Definition->Trees.Add({Tree.Id, Tree.Root, Tree.Line});
+		Definition->Trees.Add({Tree.Id, Tree.Root, ADSKXml::LocalLine(Tree.Line)});
 	}
 	for (int32 Index = 0; Index < Context.Nodes.Num(); ++Index)
 	{
@@ -178,8 +179,8 @@ TSharedRef<const FADSKDefinition> ADSKLink::FLinker::Link(const FCompileContext&
 		const bool bIntrinsic = Kind == EADSKNodeKind::Sequence || Kind == EADSKNodeKind::Selector || Kind == EADSKNodeKind::Guard
 			|| Kind == EADSKNodeKind::Emit || Kind == EADSKNodeKind::Parallel || Kind == EADSKNodeKind::Set
 			|| Kind == EADSKNodeKind::Concurrent;
-		// The host samples sensors on the game thread, outside the instance's tick.
-		return (bIntrinsic && !Node.Descriptor->OnScore) || Node.Descriptor->bThreadSafe || Kind == EADSKNodeKind::Sensor;
+		// The host samples sensors on the game thread, outside the instance's tick. A custom check or score is code.
+		return (bIntrinsic && !Node.Descriptor->OnScore && !Node.Descriptor->OnCheck) || Node.Descriptor->bThreadSafe || Kind == EADSKNodeKind::Sensor;
 	});
 	return Definition;
 }

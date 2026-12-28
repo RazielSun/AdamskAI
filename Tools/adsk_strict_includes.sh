@@ -48,7 +48,7 @@ LOG_DIR="$ADSK_PROJECT_ROOT/Saved/Logs"
 mkdir -p "$LOG_DIR" || { adsk_err "cannot create $LOG_DIR."; exit 2; }
 
 # The game target is monolithic and carries only Runtime modules (AdamskAIDebug and AdamskAIDemo
-# included outside Shipping); Editor and DeveloperTool modules build in the editor target.
+# included outside Shipping); Editor modules build in the editor target only.
 BUILDS=(
 	"${NAME}Editor:AdamskAI"
 	"${NAME}Editor:AdamskAIHost"

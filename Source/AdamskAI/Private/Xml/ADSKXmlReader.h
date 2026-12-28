@@ -29,9 +29,20 @@ struct FADSKXmlElement
 struct FADSKXmlDocument
 {
 	TArray<FADSKXmlElement> Elements;
-	/** SHA-1 of the exact UTF-8 bytes handed to the parser. */
+	/** SHA-1 of the exact UTF-8 bytes handed to the parser; with imports, of this hash and each library's. */
 	FSHAHash SourceHash;
+	/** Imported library names in `Import` order; an element from library I carries Line + (I + 1) * ImportLineStride. */
+	TArray<FString> ImportSources;
 };
+
+namespace ADSKXml
+{
+	/** Larger than any line of a source within the size limit. */
+	inline constexpr int32 ImportLineStride = 1 << 20;
+	inline int32 LocalLine(int32 Line) { return Line % ImportLineStride; }
+	/** INDEX_NONE for a line of the behavior file itself. */
+	inline int32 ImportIndex(int32 Line) { return Line / ImportLineStride - 1; }
+}
 
 namespace ADSKXml
 {

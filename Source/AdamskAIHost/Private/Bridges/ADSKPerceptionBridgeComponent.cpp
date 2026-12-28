@@ -127,10 +127,12 @@ bool UADSKPerceptionBridgeComponent::ValidateDefinition(const FADSKDefinition& D
 		const int32 Index = Definition.FindEvent(Name);
 		if (Index == INDEX_NONE) return Fail(Label, TEXT("event does not exist"));
 		const FADSKEventDefinition& Event = Definition.GetEvents()[Index];
+		// a core event (tree.success, a change event) cannot be posted by the host.
+		if (Event.IsRaisedByCore()) return Fail(Label, TEXT("event is raised by the core, not the host"));
 		if (!bStimulus) return Event.ParamCount == 0 ? true : Fail(Label, TEXT("event must have zero parameters"));
 		if (Event.ParamCount != 1) return Fail(Label, TEXT("stimulus event must have one location parameter"));
 		const FADSKEventParamDefinition& Param = Definition.GetEventParams()[Event.FirstParam];
-		return Param.Name == TEXT("location") && Param.Type == EADSKValueType::Vector ? true : Fail(Label, TEXT("stimulus event parameter must be Vector location"));
+		return Param.Name.Equals(TEXT("location"), ESearchCase::CaseSensitive) && Param.Type == EADSKValueType::Vector ? true : Fail(Label, TEXT("stimulus event parameter must be Vector location"));
 	};
 	for (const FADSKPerceptionBinding& Binding : Bindings)
 	{

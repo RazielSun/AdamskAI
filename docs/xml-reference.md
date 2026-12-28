@@ -10,12 +10,13 @@ and dropped; the expected layout is [xml-style.md](xml-style.md). The same rules
 
 ## Document
 
-One `Agent` (`version="1"` exactly, `id` required) containing, in order: optional `Enums`, `Inputs`,
+One `Agent` (`version="1"` exactly, `id` required) containing, in order: zero or more `Import`, optional `Enums`, `Inputs`,
 `Locals`, `Sensors` and `Events`, exactly one `StateMachine`, then zero or more `Tree`. Each section appears at most
 once.
 
 | Element | Attributes | Children |
 |---|---|---|
+| `Import` | `src` (a `Library` file; see "Tree libraries") | — |
 | `Enum` (inside `Enums`) | `name` | `Value name` (1–32) |
 | `Input` | `name`, `type`, `required` (`true`/`false`) or `default` — never both | — |
 | `Local` | `name`, `type` | — |
@@ -383,6 +384,25 @@ Expansion starts from the authored trees, so one call site never changes another
   branch stops at its first such diagnostic.
 - A tree used only through `Run` is referenced (no `unreferenced-tree`). The reference passes, `Run` included, run
   only when the source walk reported no error.
+
+### Tree libraries
+
+A **library** shares trees between behavior files. Its root is `<Library version="1">` holding an optional
+`<Requires>` of `<Input name type/>` and `<Local name type/>` (every slot its trees use) and one or more `Tree`s; it
+declares no slots, events or state machine of its own and is never compiled alone (`adsk_validate` checks it through
+each behavior that imports it, and skips it as a file).
+
+- `<Import src="shared/rifle.xml"/>` comes before every other section. `src` resolves in the importer's own root (the
+  behavior root, or the importer's mount): no `@mount` and no `..` (`unresolved-reference`, as is an unreadable file).
+  The same `src` twice is `duplicate-id`; a library imports nothing.
+- The library's trees join the importer's as if written there: a `State tree`, a `Run`, parameters and every check
+  work unchanged, and a tree id equal to one of the importer's is `duplicate-id`. An imported tree nobody uses is
+  no `unreferenced-tree`.
+- Each `Requires` slot must be declared by the importer with the same type: `missing-required` when it is not,
+  `type-mismatch` when the type differs (an enum type is compared by name). A tree reads the importer's slot.
+- A diagnostic inside a library names the library file and its own line. The definition's source hash covers the
+  importer and every library, and `FADSKDefinition::GetImports` lists them; a changed library reloads every active
+  behavior that imports it.
 
 ## Syntax that is rejected
 

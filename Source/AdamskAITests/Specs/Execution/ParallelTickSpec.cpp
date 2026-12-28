@@ -82,7 +82,7 @@ namespace FParallelTickSpecPrivate
 			Deltas.Init(Delta, All.Num());
 			TArray<EADSKTickResult> Results;
 			Results.SetNumZeroed(All.Num());
-			FADSKParallelTick::Tick(All, Deltas, Results);
+			FADSKParallelTick().Tick(All, Deltas, Results);
 			ADSKTest::Expect(!Results.Contains(EADSKTickResult::NotRunning), TEXT("a fleet instance was not running"));
 		}
 	};
@@ -151,13 +151,34 @@ TEST_CLASS_WITH_FLAGS(FParallelTickSpec, "AdamskAI.Execution.ParallelTick",
 			Deltas.Init(0.05f, All.Num());
 			TArray<EADSKTickResult> Results;
 			Results.SetNumZeroed(All.Num());
-			FADSKParallelTick::Tick(All, Deltas, Results);
+			FADSKParallelTick().Tick(All, Deltas, Results);
 			ASSERT_THAT(IsFalse(Results.ContainsByPredicate([](EADSKTickResult Result) { return Result != EADSKTickResult::Advanced; }), FString::Printf(TEXT("an instance did not advance on pass %d"), Tick)));
 		}
 		ASSERT_THAT(AreEqual(0, Counters->UnsafeOnWorker.load()));
 		ASSERT_THAT(IsTrue(Counters->SafeOnWorker + Counters->SafeOnGameThread > StartsBefore, FString::Printf(TEXT("%d safe probe starts, %d before"), Counters->SafeOnWorker + Counters->SafeOnGameThread, StartsBefore)));
 		ASSERT_THAT(AreEqual(static_cast<uint64>(20), Unsafe.Instances[0]->GetTickCount()));
 		ASSERT_THAT(AreEqual(static_cast<uint64>(20), Safe.Instances[31]->GetTickCount()));
+	}
+
+	TEST_METHOD(APassPastTheFirstAllocatesNothing)
+	{
+		const TSharedRef<FCounters> Counters = MakeShared<FCounters>();
+		const TSharedRef<const FADSKNodeRegistry> Registry = MakeRegistry(Counters);
+		FFleet Fleet(FADSKCompiler::Compile(TEXT("p.xml"), ProbeXml(TEXT("SafeProbe")), Registry).Definition.ToSharedRef(), 200);
+		const TArray<FADSKInstance*> All = Fleet.Pointers();
+		TArray<float> Deltas;
+		Deltas.Init(0.05f, All.Num());
+		TArray<EADSKTickResult> Results;
+		Results.SetNumZeroed(All.Num());
+		FADSKParallelTick ParallelTick;
+		ParallelTick.Tick(All, Deltas, Results);
+		const SIZE_T AfterFirst = ParallelTick.GetAllocatedBytes();
+		ASSERT_THAT(IsTrue(AfterFirst > 0, TEXT("the first pass kept no lists")));
+		for (int32 Tick = 0; Tick < 10; ++Tick)
+		{
+			ParallelTick.Tick(All, Deltas, Results);
+			ASSERT_THAT(AreEqual(AfterFirst, ParallelTick.GetAllocatedBytes()));
+		}
 	}
 
 	TEST_METHOD(InstancesSharingARecorderNeverTickOnTwoWorkers)
@@ -181,7 +202,7 @@ TEST_CLASS_WITH_FLAGS(FParallelTickSpec, "AdamskAI.Execution.ParallelTick",
 		Results.SetNumZeroed(Count);
 		for (int32 Tick = 0; Tick < Ticks; ++Tick)
 		{
-			FADSKParallelTick::Tick(Pointers, Deltas, Results);
+			FADSKParallelTick().Tick(Pointers, Deltas, Results);
 		}
 		// Only the first instance of the group may leave the game thread, and it starts its probe at most once a tick.
 		ASSERT_THAT(IsTrue(Counters->SafeOnWorker.load() <= Ticks, FString::Printf(TEXT("%d probe starts on workers"), Counters->SafeOnWorker.load())));

@@ -127,7 +127,7 @@ public:
 	/** Drops the entry's move tag, so the completion of the request it named no longer finishes the entry. */
 	void UnbindMove(FADSKActivationHandle Handle);
 	/** An accepted result is applied on the next TickBrain, never inline. Status must not be Running. */
-	EADSKAsyncCompletion CompleteAsync(FADSKActivationHandle Handle, EADSKNodeStatus Status, TOptional<FADSKValue> Payload = {});
+	EADSKAsyncCompletion CompleteAsync(FADSKActivationHandle Handle, EADSKNodeStatus Status, TOptional<FADSKValue> Payload = {}, const FADSKResultDetail& Detail = {});
 	uint32 GetStaleAsyncCompletions() const { return StaleAsyncCompletions; }
 #if WITH_AUTOMATION_TESTS
 	void CompleteMoveForTest(FAIRequestID RequestId, EPathFollowingResult::Type Result) { OnMoveCompleted(RequestId, Result); }

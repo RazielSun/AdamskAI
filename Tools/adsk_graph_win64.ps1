@@ -3,16 +3,17 @@ Tools/adsk_graph_win64.ps1 - the state machine of a behavior file as a diagram. 
 Tools/adsk_graph.sh; both run Tools\lib\adsk_graph.py. No engine build and no project needed; Python 3.8+ is
 (python, py -3, or the engine's bundled interpreter when UE_ROOT is set).
 
-    powershell -ExecutionPolicy Bypass -File Plugins\AdamskAI\Tools\adsk_graph_win64.ps1 Content\AI\guard.xml [mermaid|dot]
+    powershell -ExecutionPolicy Bypass -File Plugins\AdamskAI\Tools\adsk_graph_win64.ps1 Content\AI\guard.xml [mermaid|dot|json]
 
-Mermaid (default) renders in GitHub Markdown inside a ```mermaid block; DOT renders with Graphviz (`dot -Tsvg`).
+Mermaid (default) renders in GitHub Markdown inside a ```mermaid block; DOT renders with Graphviz (`dot -Tsvg`);
+JSON (adsk.graph/1, with source lines and imported trees) is for editors.
 
 Exit codes: 0 written, 2 usage, no Python, or a file that is not an Agent.
 #>
 [CmdletBinding()]
 param(
 	[Parameter(Mandatory = $true, Position = 0)][string]$Path,
-	[Parameter(Position = 1)][ValidateSet('mermaid', 'dot')][string]$Format = 'mermaid'
+	[Parameter(Position = 1)][ValidateSet('mermaid', 'dot', 'json')][string]$Format = 'mermaid'
 )
 
 # Any script error is a tooling failure (exit 2), never a silent pass.

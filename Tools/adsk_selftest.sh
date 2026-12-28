@@ -114,6 +114,15 @@ expect export-clean 0 "wrote" "$TOOLS/adsk_export.sh" --out "$SCRATCH/export/Ada
 expect export-not-empty 2 "not empty" "$TOOLS/adsk_export.sh" --out "$SCRATCH/export/AdamskAI"
 expect export-rev 2 "" "$TOOLS/adsk_export.sh" --out "$SCRATCH/export-rev" --rev "adsk-selftest-no-such-revision"
 
+# The editor graph: lines on states and trees, imported trees found in the importer's behavior root.
+mkdir -p "$SCRATCH/Graph/shared"
+printf '<Library version="1">\n  <Tree id="lib_wait"><Wait id="w" duration="1"/></Tree>\n</Library>\n' >"$SCRATCH/Graph/shared/lib.xml"
+printf '<Agent version="1" id="g">\n  <Import src="shared/lib.xml"/>\n  <StateMachine id="m" initial="a">\n    <State id="a" tree="lib_wait"/>\n  </StateMachine>\n</Agent>\n' \
+	>"$SCRATCH/Graph/g.xml"
+expect graph-json 0 '"id": "a", "line": 4' "$TOOLS/adsk_graph.sh" "$SCRATCH/Graph/g.xml" json
+expect graph-import 0 '"file": "'"$SCRATCH/Graph/shared/lib.xml"'"' "$TOOLS/adsk_graph.sh" "$SCRATCH/Graph/g.xml" json
+expect graph-usage 2 "usage" "$TOOLS/adsk_graph.sh" "$SCRATCH/Graph/g.xml" svg
+
 # A scratch project around a copy of Tools and docs, whose behavior root holds a file the schema refuses.
 SCHEMA_HOST="$SCRATCH/SchemaHost"
 mkdir -p "$SCHEMA_HOST/Plugins/AdamskAI" "$SCHEMA_HOST/Content/AI"

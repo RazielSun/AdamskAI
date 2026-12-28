@@ -76,7 +76,8 @@ FADSKNodeContext FADSKProcedure::MakeContext(FADSKActiveNode& Active, float Delt
 		.Random = &Owner.Random,
 		.Time = Owner.Clock,
 		.ChildCount = Descriptor.Kind == EADSKNodeKind::Composite ? Node.ChildCount : 0,
-		.SlotSink = Owner.Recorder ? &Owner : nullptr,
+		// always; the write also vetoes sleep, recorded or not.
+		.SlotSink = &Owner,
 		.Node = Active.Node,
 	});
 }

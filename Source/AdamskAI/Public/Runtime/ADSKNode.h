@@ -143,7 +143,7 @@ struct FADSKNodeContextParams
 	FRandomStream* Random = nullptr;
 	double Time = 0.0;
 	int32 ChildCount = 0;
-	/** Null when nothing records the writes. */
+	/** Hears every Out-port write: it keeps the brain awake and feeds the recorder when there is one. */
 	IADSKSlotWriteSink* SlotSink = nullptr;
 	/** The node's index in the definition, passed to SlotSink. */
 	int32 Node = INDEX_NONE;

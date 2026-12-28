@@ -101,11 +101,9 @@ TSharedPtr<const FADSKDefinition> UADSKWorldSubsystem::Acquire(FStringView Relat
 	TRACE_CPUPROFILER_EVENT_SCOPE(UADSKWorldSubsystem::Acquire);
 	SCOPE_CYCLE_COUNTER(STAT_ADSKAcquire);
 	FString Path; if (!FADSKSourcePath::Normalize(RelativePath, Path)) { OutError = TEXT("source-read"); return nullptr; }
-	if (FSourceRecord* Existing = Sources.Find(Path))
-	{
-		if (Existing->Prewarm) AdvancePrewarm(Path, *Existing, true);
-		if (Existing->Active) return Existing->Active;
-	}
+	if (const FSourceRecord* Existing = Sources.Find(Path); Existing && Existing->Prewarm) AdvancePrewarm(Path, true);
+	// Found again: loading during the prewarm can add sources and move the map's records.
+	if (const FSourceRecord* Existing = Sources.Find(Path); Existing && Existing->Active) return Existing->Active;
 	TSharedPtr<const FADSKNodeRegistry> Registry = GetRegistry(OutError);
 	if (!Registry) return nullptr;
 	FADSKSourceReadResult Read = FADSKValidation::ReadSource(GetRoot(), Path, Registry.ToSharedRef());
@@ -118,8 +116,11 @@ TSharedPtr<const FADSKDefinition> UADSKWorldSubsystem::Acquire(FStringView Relat
 		Record.bWarnedSynchronous = true;
 		UE_LOG(LogAdamskAIHost, Display, TEXT("%s was compiled on the game thread at its first use; list it in PrewarmFiles to compile it on a worker as the world loads"), *Path);
 	}
-	LoadObjectPaths(Path, *Read.Result.Definition, Record, Record.ActiveRefs);
-	Record.Active = Read.Result.Definition; return Read.Result.Definition;
+	TArray<TStrongObjectPtr<UObject>> Refs;
+	LoadObjectPaths(Path, *Read.Result.Definition, Refs);
+	FSourceRecord& Loaded = Sources.FindOrAdd(Path);
+	Loaded.ActiveRefs = MoveTemp(Refs);
+	Loaded.Active = Read.Result.Definition; return Read.Result.Definition;
 }
 
 void UADSKWorldSubsystem::Prewarm(FStringView RelativePath)
@@ -143,33 +144,48 @@ UE::Tasks::TTask<FADSKSourceReadResult> UADSKWorldSubsystem::LaunchCompile(const
 	});
 }
 
-void UADSKWorldSubsystem::AdvancePrewarm(const FString& Path, FSourceRecord& Record, bool bWait)
+void UADSKWorldSubsystem::AdvancePrewarm(const FString& Path, bool bWait)
 {
-	FPrewarm& Prewarm = *Record.Prewarm;
-	if (!Prewarm.Definition)
+	// Streaming and loading run other code that may add sources, which moves records: the record is found again after
+	// each of them, and the prewarm is held by its own reference.
+	FSourceRecord* Record = Sources.Find(Path);
+	if (!Record || !Record->Prewarm) return;
+	const TSharedRef<FPrewarm> Prewarm = Record->Prewarm.ToSharedRef();
+	if (!Prewarm->Definition)
 	{
-		if (!bWait && !Prewarm.Compile.IsCompleted()) return;
-		const TSharedPtr<const FADSKDefinition> Compiled = Prewarm.Compile.GetResult().Result.Definition;
+		if (!bWait && !Prewarm->Compile.IsCompleted()) return;
+		const TSharedPtr<const FADSKDefinition> Compiled = Prewarm->Compile.GetResult().Result.Definition;
 		// A failed prewarm reports nothing itself: the Acquire that follows compiles again and says why.
-		if (!Compiled || Record.Active) { Record.Prewarm.Reset(); return; }
-		Prewarm.Definition = Compiled;
-		Record.Active = Compiled;
+		if (!Compiled || Record->Active) { Record->Prewarm.Reset(); return; }
+		Prewarm->Definition = Compiled;
+		Record->Active = Compiled;
 		TArray<FSoftObjectPath> Paths;
 		for (const FADSKObjectPathField& Field : ADSK::GetObjectPathFields(*Compiled)) if (!Field.Path.IsNull()) Paths.AddUnique(Field.Path);
-		if (!Paths.IsEmpty() && UAssetManager::IsInitialized()) Prewarm.Streaming = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+		if (!Paths.IsEmpty() && UAssetManager::IsInitialized()) Prewarm->Streaming = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
 	}
-	if (Prewarm.Streaming && Prewarm.Streaming->IsLoadingInProgress())
+	if (Prewarm->Streaming && Prewarm->Streaming->IsLoadingInProgress())
 	{
 		if (!bWait) return;
-		Prewarm.Streaming->WaitUntilComplete();
+		Prewarm->Streaming->WaitUntilComplete();
 	}
+	Record = Sources.Find(Path);
+	if (!Record || Record->Prewarm != Prewarm) return;
 	// Streamed objects are in memory now, so this only finds and retains them (and warns once for each missing one).
-	if (Record.Active == Prewarm.Definition) LoadObjectPaths(Path, *Record.Active, Record, Record.ActiveRefs);
-	Record.Prewarm.Reset();
+	if (Record->Active == Prewarm->Definition)
+	{
+		TArray<TStrongObjectPtr<UObject>> Refs;
+		LoadObjectPaths(Path, *Prewarm->Definition, Refs);
+		Record = Sources.Find(Path);
+		if (!Record) return;
+		if (Record->Active == Prewarm->Definition) Record->ActiveRefs = MoveTemp(Refs);
+	}
+	if (Record->Prewarm == Prewarm) Record->Prewarm.Reset();
 }
 
-void UADSKWorldSubsystem::LoadObjectPaths(const FString& Source, const FADSKDefinition& Definition, FSourceRecord& Record, TArray<TStrongObjectPtr<UObject>>& OutRefs)
+void UADSKWorldSubsystem::LoadObjectPaths(const FString& Source, const FADSKDefinition& Definition, TArray<TStrongObjectPtr<UObject>>& OutRefs)
 {
+	// Loading runs other code that may add sources: the record is looked up for each warning, never held across a load.
+	const auto Warned = [this, &Source](const FString& Key) { bool bWarned = false; Sources.FindOrAdd(Source).WarnedMissing.Add(Key, &bWarned); return bWarned; };
 	OutRefs.Reset();
 	TSet<FSoftObjectPath> Seen;
 	for (const FADSKObjectPathField& Field : ADSK::GetObjectPathFields(Definition))
@@ -183,8 +199,7 @@ void UADSKWorldSubsystem::LoadObjectPaths(const FString& Source, const FADSKDefi
 		const bool bFits = Object && (!Field.bClass || (Class && (!Field.MetaClass || Class->IsChildOf(Field.MetaClass))));
 		if (Object) { OutRefs.Emplace(Object); }
 		if (bFits) continue;
-		bool bWarned = false; Record.WarnedMissing.Add(Field.Path.ToString(), &bWarned);
-		if (bWarned) continue;
+		if (Warned(Field.Path.ToString())) continue;
 		if (!Object) { UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: could not load object '%s' (node %s)"), *Source, *Field.Path.ToString(), *Field.NodeId.ToString()); }
 		else { UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: '%s' is not a %s class (node %s)"), *Source, *Field.Path.ToString(),
 			Field.MetaClass ? *Field.MetaClass->GetName() : TEXT("UObject"), *Field.NodeId.ToString()); }
@@ -192,16 +207,14 @@ void UADSKWorldSubsystem::LoadObjectPaths(const FString& Source, const FADSKDefi
 	for (const FADSKTagField& Field : ADSK::GetTagFields(Definition))
 	{
 		if (UGameplayTagsManager::Get().RequestGameplayTag(Field.Tag, false).IsValid()) continue;
-		bool bWarned = false; Record.WarnedMissing.Add(Field.Tag.ToString(), &bWarned);
-		if (!bWarned) UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: gameplay tag '%s' is not registered (node %s)"), *Source, *Field.Tag.ToString(), *Field.NodeId.ToString());
+		if (!Warned(Field.Tag.ToString())) UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: gameplay tag '%s' is not registered (node %s)"), *Source, *Field.Tag.ToString(), *Field.NodeId.ToString());
 	}
 	// Assets are resolvable now: a node whose configuration the asset cannot serve is reported once.
 	for (const FADSKNodeDefinition& Node : Definition.GetNodes())
 	{
 		FString Error;
 		if (!Node.Descriptor || !Node.Descriptor->ValidateAssets || !Node.Config.IsValid() || Node.Descriptor->ValidateAssets(Node.Config.GetMemory(), Error)) continue;
-		bool bWarned = false; Record.WarnedMissing.Add(Node.AuthoredId + TEXT(": ") + Error, &bWarned);
-		if (!bWarned) UE_LOG(LogAdamskAIHost, Warning, TEXT("%s:%d: node %s: %s"), *Source, Node.Line, *Node.AuthoredId, *Error);
+		if (!Warned(Node.AuthoredId + TEXT(": ") + Error)) UE_LOG(LogAdamskAIHost, Warning, TEXT("%s:%d: node %s: %s"), *Source, Node.Line, *Node.AuthoredId, *Error);
 	}
 }
 
@@ -300,9 +313,13 @@ EADSKReloadResult UADSKWorldSubsystem::PrepareCandidate(const FString& Path, FSo
 			Record.LastDiagnostics = Error; OutDiagnostics = Error; return EADSKReloadResult::Rejected;
 		}
 	}
-	LoadObjectPaths(Path, *Read.Result.Definition, Record, Record.PendingRefs);
-	Record.Pending = Read.Result.Definition;
-	Record.LastDiagnostics.Reset(); OutDiagnostics.Reset();
+	TArray<TStrongObjectPtr<UObject>> Refs;
+	LoadObjectPaths(Path, *Read.Result.Definition, Refs);
+	// Record may have moved while objects loaded.
+	FSourceRecord& Loaded = Sources.FindOrAdd(Path);
+	Loaded.PendingRefs = MoveTemp(Refs);
+	Loaded.Pending = Read.Result.Definition;
+	Loaded.LastDiagnostics.Reset(); OutDiagnostics.Reset();
 	return EADSKReloadResult::Queued;
 }
 
@@ -311,7 +328,29 @@ bool UADSKWorldSubsystem::RequestReloadAsync(FStringView RelativePath)
 	FString Path;
 	if (!FADSKSourcePath::Normalize(RelativePath, Path)) return false;
 	FSourceRecord* Record = Sources.Find(Path);
-	if (!Record || !Record->Active) return false;
+	if (!Record || !Record->Active)
+	{
+		// A changed library reloads every active behavior that imports it.
+		// an import names a file in its importer's own root, so it is compared mounted and normalized.
+		TArray<FString> Importers;
+		for (const TPair<FString, FSourceRecord>& Pair : Sources)
+		{
+			if (!Pair.Value.Active) continue;
+			FString Mount, Relative;
+			const FString Prefix = FADSKSourcePath::SplitMount(Pair.Key, Mount, Relative) ? TEXT("@") + Mount + TEXT("/") : FString();
+			for (const FString& Import : Pair.Value.Active->GetImports())
+			{
+				FString Key;
+				if (FADSKSourcePath::Normalize(Prefix + Import, Key) && Key.Equals(Path, ESearchCase::CaseSensitive)) { Importers.Add(Pair.Key); break; }
+			}
+		}
+		bool bAny = false;
+		for (const FString& Importer : Importers) bAny |= RequestReloadAsync(Importer);
+		return bAny;
+	}
+	// A newer request supersedes a candidate queued before it, valid or not.
+	Record->Pending.Reset();
+	Record->PendingRefs.Reset();
 	if (Record->ReloadCompile.IsSet()) { Record->bReloadAgain = true; return true; }
 	LaunchReloadCompile(Path, *Record);
 	return Record->ReloadCompile.IsSet();
@@ -346,8 +385,10 @@ void UADSKWorldSubsystem::AdvanceReloads(bool bWait)
 		Record->Pending.Reset();
 		Record->PendingRefs.Reset();
 		FString Diagnostics;
-		Record->LastAsyncResult = PrepareCandidate(Path, *Record, Read, Diagnostics);
-		UE_LOG(LogAdamskAIHost, Log, TEXT("AdamskAI reload %s: %s%s%s"), *Path, LexToString(*Record->LastAsyncResult), Diagnostics.IsEmpty() ? TEXT("") : TEXT(" "), *Diagnostics);
+		const EADSKReloadResult Result = PrepareCandidate(Path, *Record, Read, Diagnostics);
+		// PrepareCandidate loads objects, which may add sources and move this record.
+		if (FSourceRecord* After = Sources.Find(Path)) After->LastAsyncResult = Result;
+		UE_LOG(LogAdamskAIHost, Log, TEXT("AdamskAI reload %s: %s%s%s"), *Path, LexToString(Result), Diagnostics.IsEmpty() ? TEXT("") : TEXT(" "), *Diagnostics);
 	}
 }
 
@@ -360,10 +401,10 @@ TOptional<EADSKReloadResult> UADSKWorldSubsystem::GetLastAsyncReloadResult(FStri
 void UADSKWorldSubsystem::OnWorldPreActorTick(UWorld* World, ELevelTick TickType, float DeltaSeconds)
 {
 	if (World != GetWorld()) return;
-	for (TPair<FString, FSourceRecord>& Pair : Sources)
-	{
-		if (Pair.Value.Prewarm) AdvancePrewarm(Pair.Key, Pair.Value, false);
-	}
+	// Paths first: advancing a prewarm loads objects, which may add sources while the map is iterated.
+	TArray<FString> Prewarming;
+	for (const TPair<FString, FSourceRecord>& Pair : Sources) if (Pair.Value.Prewarm) Prewarming.Add(Pair.Key);
+	for (const FString& Path : Prewarming) AdvancePrewarm(Path, false);
 	AdvanceReloads(false);
 	CommitPendingReloads();
 	// A paused world ticks no actors, so it ticks no managed brains either.
@@ -395,13 +436,15 @@ void UADSKWorldSubsystem::TickManagedBrains(float Delta)
 void UADSKWorldSubsystem::CommitPendingReloads()
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(UADSKWorldSubsystem::CommitPendingReloads);
-	TArray<FString> Paths;
-	for (const TPair<FString, FSourceRecord>& Pair : Sources) if (Pair.Value.Pending) Paths.Add(Pair.Key);
-	Paths.Sort();
-	for (const FString& Path : Paths)
+	// Paths with their candidates: a candidate queued by a callback during this commit waits for the next.
+	TArray<TPair<FString, TSharedPtr<const FADSKDefinition>>> Frozen;
+	for (const TPair<FString, FSourceRecord>& Pair : Sources) if (Pair.Value.Pending) Frozen.Add({Pair.Key, Pair.Value.Pending});
+	Frozen.Sort([](const auto& A, const auto& B) { return A.Key < B.Key; });
+	for (const TPair<FString, TSharedPtr<const FADSKDefinition>>& Queued : Frozen)
 	{
+		const FString& Path = Queued.Key;
 		FSourceRecord* Record = Sources.Find(Path);
-		if (!Record || !Record->Pending) continue;
+		if (!Record || !Record->Pending || Record->Pending != Queued.Value) continue;
 		const TSharedPtr<const FADSKDefinition> Candidate = Record->Pending;
 		// Clear before callbacks: a callback request is for the next frame.
 		Record->Pending.Reset();
@@ -429,6 +472,7 @@ void UADSKWorldSubsystem::CommitPendingReloads()
 			{
 				UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: reload rejected by %s: %s"), *Path, *Brains[Index]->GetPathName(), *Error);
 				Record->LastDiagnostics = MoveTemp(Error);
+				Record->LastAsyncResult = EADSKReloadResult::Rejected;
 				bValid = false;
 			}
 		}
@@ -457,6 +501,8 @@ void UADSKWorldSubsystem::CommitPendingReloads()
 		{
 			UADSKBrainComponent* Brain = WeakBrains[Index].Get();
 			if (!Brain || Brain->IsCleanedUp() || !Brain->IsADSKRunning()) continue;
+			// An earlier stop's callback may have given this brain another file or a new instance: not this reload's to stop.
+			if (Brain->GetInstanceSerial() != Lifetimes[Index] || !Brain->GetSourcePath().Equals(Path, ESearchCase::CaseSensitive)) continue;
 			// Taken again inside the stop, so it holds what the cancelled nodes wrote; the first one stays when this fails.
 			FADSKSnapshot AfterCancel;
 			if (Prepared[Index].Snapshot.IsSet())

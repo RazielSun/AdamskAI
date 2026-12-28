@@ -1,8 +1,7 @@
 # Setup — deploying AdamskAI into a project
 
-Verified with Unreal Engine 5.8 for 0.5.0 on Linux (clang) and Win64 (MSVC 14.51, packaged too), and with 5.6 and 5.7
-(build and tests, no version branches);
-Mac is not built yet (see [limitations.md](limitations.md), [roadmap.md](dev/roadmap.md)). Nothing here needs an editor window.
+For Unreal Engine 5.8 and 5.9. Verified for 0.6.0 on Linux (clang) with 5.8.4 and 5.9.0, and for 0.5.0 on Win64
+(MSVC 14.51, packaged too) with 5.8.4; 5.6 and 5.7 are no longer checked. Mac is not built yet (see [limitations.md](limitations.md), [roadmap.md](dev/roadmap.md)). Nothing here needs an editor window.
 Every `Tools/<name>.sh` script has a Windows twin, `Tools\<name>_win64.ps1`, with the same modes, logs and
 exit codes; prerequisites and traps per platform are in [linux.md](linux.md) and [windows.md](windows.md).
 
@@ -15,10 +14,10 @@ exit codes; prerequisites and traps per platform are in [linux.md](linux.md) and
 | `AdamskAIDebug` | Runtime, denied Shipping/Test | Gameplay Debugger category and world labels ([debugging.md](debugging.md)) |
 | `AdamskAIDemo` | Runtime, denied Shipping/Test | demo scenes on a generated arena, `adsk.Demo <Scene>` ([demo.md](demo.md)); nothing depends on it |
 | `AdamskAIEditor` | Editor | `AdamskAIValidate` commandlet, report writer, fixture runner and the behavior-root watcher; never linked by a game target |
-| `AdamskAITests` | DeveloperTool | `AdamskAI.*` automation tests; `AdamskAIWorld.*` tests in PIE on the plugin's test map (`Content/Tests/`) |
+| `AdamskAITests` | Editor | `AdamskAI.*` automation tests; `AdamskAIWorld.*` tests in PIE on the plugin's test map (`Content/Tests/`) |
 
-Direction: `AdamskAITests` → `AdamskAIHost` → `AdamskAI`; the editor module is an editor-only
-dependency of the tests. None depends on project game code. The editor module loads in the
+Direction: `AdamskAITests` → `AdamskAIHost` → `AdamskAI`; the editor module is a dependency of the tests, and
+both build in editor targets only, so a game build carries neither the specs nor `CQTest`. None depends on project game code. The editor module loads in the
 `Default` phase, not `PostEngineInit`: the engine resolves `-run=<Commandlet>` before post-engine-init
 modules load and reports "could not find the class" otherwise.
 

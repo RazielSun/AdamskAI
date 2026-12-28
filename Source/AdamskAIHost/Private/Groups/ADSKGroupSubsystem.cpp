@@ -79,7 +79,7 @@ AActor* UADSKGroupSubsystem::GetGroupTarget(const AActor& Member, double MaxAge)
 	return Found && Now() - Found->SightingTime <= MaxAge ? Found->Target.Get() : nullptr;
 }
 
-bool UADSKGroupSubsystem::Broadcast(const AActor& Sender, FName Event, float Delay, TConstArrayView<FADSKNamedValue> Parameters)
+bool UADSKGroupSubsystem::Broadcast(const AActor& Sender, const FString& Event, float Delay, TConstArrayView<FADSKNamedValue> Parameters)
 {
 	check(IsInGameThread());
 	const FName Group = GetGroup(Sender);
@@ -98,14 +98,14 @@ bool UADSKGroupSubsystem::Broadcast(const AActor& Sender, FName Event, float Del
 	return true;
 }
 
-void UADSKGroupSubsystem::Deliver(TWeakObjectPtr<const AActor> Sender, FName Group, FName Event, TConstArrayView<FADSKNamedValue> Parameters)
+void UADSKGroupSubsystem::Deliver(TWeakObjectPtr<const AActor> Sender, FName Group, const FString& Event, TConstArrayView<FADSKNamedValue> Parameters)
 {
 	const AActor* Caller = Sender.Get();
 	if (!Caller || GetGroup(*Caller) != Group) { return; }
 	for (AActor* Member : GetMembers(Group))
 	{
 		UADSKBrainComponent* Brain = Member != Caller ? FindBrain(Member) : nullptr;
-		if (Brain && Brain->IsADSKRunning()) { Brain->EnqueueEvent(Event.ToString(), Parameters); }
+		if (Brain && Brain->IsADSKRunning()) { Brain->EnqueueEvent(Event, Parameters); }
 	}
 }
 
@@ -136,6 +136,12 @@ bool UADSKGroupSubsystem::TakeToken(FName Pool, const AActor* Target, const UObj
 void UADSKGroupSubsystem::ReturnToken(FName Pool, const AActor* Target, const UObject& Holder)
 {
 	check(IsInGameThread());
+	if (!Target)
+	{
+		// The target is gone: its entries can never match again, so the pool's dead keys go.
+		for (auto It = Tokens.CreateIterator(); It; ++It) { if (It.Key().Key == Pool && !It.Key().Value.ResolveObjectPtr()) It.RemoveCurrent(); }
+		return;
+	}
 	const FTokenKey Key(Pool, Target);
 	if (TArray<FTokenHolder>* Holders = Tokens.Find(Key))
 	{

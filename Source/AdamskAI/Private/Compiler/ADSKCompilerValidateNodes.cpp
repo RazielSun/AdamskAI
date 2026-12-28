@@ -195,6 +195,13 @@ namespace ADSKCompilerValidateNodesPrivate
 		{
 			Context.Error(EADSKDiagnosticCode::MissingRequired, Line, TEXT("node id is empty"));
 		}
+		else if (Id.Len() >= NAME_SIZE)
+		{
+			// an FName cannot hold it; the id is left out of the diagnostic for the same reason.
+			Context.Error(EADSKDiagnosticCode::OutOfRange, Line, *FString::Printf(TEXT("node id is longer than %d characters"), NAME_SIZE - 1));
+			Node.Id = FString();
+			return;
+		}
 		else if (Other && Other->Id.Equals(Id, ESearchCase::CaseSensitive))
 		{
 			Context.Error(EADSKDiagnosticCode::DuplicateId, Line, TEXT("node id is not unique"), Id);

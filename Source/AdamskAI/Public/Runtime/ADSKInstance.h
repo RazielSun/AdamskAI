@@ -105,7 +105,8 @@ public:
 	EADSKInputResult SetEnumInput(FStringView Name, FStringView ValueName);
 	EADSKInputResult EnqueueEvent(FStringView Name, TConstArrayView<FADSKNamedValue> Parameters = {});
 	EADSKInputResult EnqueueEvent(FADSKEventId Event, TConstArrayView<FADSKNamedValue> Parameters = {});
-	EADSKInputResult PostActionResult(FADSKActivationHandle Handle, EADSKNodeStatus Status);
+	/** Detail goes into the result record only. */
+	EADSKInputResult PostActionResult(FADSKActivationHandle Handle, EADSKNodeStatus Status, const FADSKResultDetail& Detail = {});
 
 	/**
 	 * Callbacks may call SetInput, EnqueueEvent, PostActionResult and Stop on their own instance; Stop is deferred to

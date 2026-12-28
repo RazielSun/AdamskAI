@@ -1,6 +1,7 @@
 # The checks that need no engine: static plugin rules, the decisions, the scripts' own failure paths, and on a pull
-# request its commit messages and description. Engine checks (validate, simulate, tests) run on a machine with
-# Unreal; their result goes in the commits' `Test:` lines and the description's "Commands run".
+# request its commit messages and description. Engine checks (validate, simulate, tests; `Tools/check_plugin.py` for the
+# plugin on its own) run on a machine with Unreal; their result goes in the commits' `Test:` lines and the description's
+# "Commands run".
 
 name: checks
 

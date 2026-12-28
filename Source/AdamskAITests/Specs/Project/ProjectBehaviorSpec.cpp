@@ -10,6 +10,8 @@
 #include "Misc/Paths.h"
 #include "Settings/ADSKSettings.h"
 #include "Support/ScriptedRun.h"
+#include "Compiler/ADSKCompiler.h"
+#include "Misc/FileHelper.h"
 #include "CQTest.h"
 
 namespace FProjectBehaviorSpecPrivate
@@ -51,6 +53,9 @@ TEST_CLASS_WITH_FLAGS(FProjectBehaviorSpec, "AdamskAI.Project.Smoke",
 		for (const FString& File : Files)
 		{
 			const FString Name = FPaths::GetCleanFilename(File);
+			FString Text;
+			// A library runs only through the behaviors that import it.
+			if (FFileHelper::LoadFileToString(Text, *File) && FADSKCompiler::IsLibrary(Text)) continue;
 			TSet<FString> Seen;
 			int32 LeafStates = 0;
 			for (int32 Skipped = INDEX_NONE; ; ++Skipped)

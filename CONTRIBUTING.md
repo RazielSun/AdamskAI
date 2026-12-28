@@ -1,20 +1,21 @@
 # Contributing
 
-Thanks for looking. AdamskAI is a plugin for Unreal Engine 5.8, so changes are built and tested inside a host
-project: any C++ project with the plugin under `Plugins/AdamskAI/` ([docs/setup.md](docs/setup.md)). Coding agents
+Thanks for looking. AdamskAI is a plugin for Unreal Engine 5.8 and 5.9, so changes are built and tested inside a
+host project: any C++ project with the plugin under `Plugins/AdamskAI/` ([docs/setup.md](docs/setup.md)), or the
+throwaway one `Tools/check_plugin.py` makes. Coding agents
 follow [AGENTS.md](AGENTS.md), which this file shares its rules with.
 
 ## Before you start
 
-- **A bug:** open an issue with the behavior file (or the smallest one that shows it), what you expected, and the
-  output of `adsk_validate` or `adsk.DumpTrace`. A run replays from its seed, inputs and events, so a trace is often
+- **A bug:** open an issue with the engine version, the platform, the behavior file (or the smallest one that shows
+  it), what you expected, and the output of `adsk_validate` or `adsk.DumpTrace`. A run replays from its seed, inputs and events, so a trace is often
   enough to reproduce it.
 - **A feature:** check [docs/dev/roadmap.md](docs/dev/roadmap.md) first. Most features there wait for a trigger, a real file
   that needs them; an issue that shows that file is the fastest way to move one. Genre-specific nodes (combat,
   stealth, strategy) belong in a project or a separate plugin, not here
   ([docs/dev/roadmap.md](docs/dev/roadmap.md#where-new-code-goes)).
-- **Platforms:** 0.5.0 is verified on Linux, Win64 on 0.4.0 (a re-run is owed), Mac is not ([docs/linux.md](docs/linux.md),
-  [docs/windows.md](docs/windows.md)).
+- **Platforms:** 0.6.0 is verified on Linux with 5.8 and 5.9; Win64 was last verified on 0.5.0 with 5.8; Mac is not
+  built ([docs/linux.md](docs/linux.md), [docs/windows.md](docs/windows.md)).
 
 ## Making a change
 
@@ -24,7 +25,9 @@ follow [AGENTS.md](AGENTS.md), which this file shares its rules with.
    rules, validation with both catalogues and the schemas, the simulations and the `AdamskAI.*` and
    `AdamskAIWorld.*` tests. Which command proves what: [docs/dev/testing.md](docs/dev/testing.md).
 3. For a change to a `Build.cs`, a public header or anything you release, also run the portability checks:
-   `adsk_strict_includes` and the plugin alone in an empty host (`adsk_host_check.sh` / `adsk_buildplugin_win64.ps1`).
+   `adsk_strict_includes`, and the plugin alone outside any project on Unreal Engine 5.8 and 5.9 (or say which one
+   you have): `python3 Tools/check_plugin.py --engine <engine root> --filter AdamskAI. --filter AdamskAIWorld.`
+   builds the editor, Development and Shipping targets of a throwaway project and runs every test.
 4. A changed node, field or port: regenerate `docs/node-catalog.md` and `docs/adamskai.xsd`
    ([docs/dev/testing.md](docs/dev/testing.md#regenerate-the-catalogue-and-the-schema)); never edit them by hand.
 5. Update the documents your change affects in the same change: the reference a user reads, a C++ break in

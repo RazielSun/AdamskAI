@@ -17,6 +17,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "EnvironmentQuery/EnvQuery.h"
 #include "EnvironmentQuery/EnvQueryTypes.h"
+#include "EnvironmentQuery/Items/EnvQueryItemType.h"
 #include "VisualLogger/VisualLogger.h"
 
 namespace ADSKHostNodesPrivate
@@ -99,13 +100,13 @@ namespace ADSKHostNodesPrivate
 				{
 					UE_VLOG_LOCATION(Ticket.GetBrain()->GetOwner(), LogAdamskAIHost, Log, Payload->Vector, 30.f, FColor::Yellow, TEXT("%s point"), *NodeId.ToString());
 				}
-				else if (Ticket.GetBrain())
+				const FADSKResultDetail Detail = ADSKRunEQS::DescribeResult(Result);
+				if (!Payload.IsSet() && Ticket.GetBrain())
 				{
-					// the trace only says failed; the engine's LogEQS entry next to this one has the item counts
-					UE_VLOG(Ticket.GetBrain()->GetOwner(), LogAdamskAIHost, Log, TEXT("%s found no point: %s %s"), *NodeId.ToString(), *QueryName,
-						Result.IsAborted() ? TEXT("was aborted") : Result.IsSuccessful() ? TEXT("returned no items") : TEXT("failed"));
+					UE_VLOG(Ticket.GetBrain()->GetOwner(), LogAdamskAIHost, Log, TEXT("%s found no point: %s %s, %d of %d items"), *NodeId.ToString(), *QueryName,
+						*Detail.Code.ToString(), Detail.Count, Detail.Total);
 				}
-				Ticket.Complete(Status, MoveTemp(Payload));
+				Ticket.Complete(Status, MoveTemp(Payload), Detail);
 			});
 			if (Id == INDEX_NONE) { return EADSKNodeStatus::Failed; }
 			Context.GetMemory<FADSKRunEQSMemory>().QueryId = Id;
@@ -192,8 +193,11 @@ namespace ADSKHostNodesPrivate
 	bool TrackFocusActor(FADSKNodeContext& Context, uint64& OutId)
 	{
 		UADSKBrainComponent* Brain = Context.GetHost<UADSKBrainComponent>(); AAIController* Controller = Brain ? Brain->GetAIController() : nullptr;
-		AActor* Target = ReadActor(Context, 0, OutId);
+		// OutId keeps the last focused actor until a replacement is tracked, so the end can still release it.
+		uint64 Id = 0;
+		AActor* Target = ReadActor(Context, 0, Id);
 		if (!Controller || !Target) { return false; }
+		OutId = Id;
 		if (Controller->GetFocusActorForPriority(EAIFocusPriority::Gameplay) != Target)
 		{
 			Controller->SetFocus(Target, EAIFocusPriority::Gameplay);
@@ -405,6 +409,16 @@ EADSKNodeStatus ADSKRunEQS::MapResult(const FEnvQueryResult& Result, TOptional<F
 	if (!Result.IsSuccessful() || !Result.Items.IsValidIndex(0) || !Result.Items[0].IsValid()) { return EADSKNodeStatus::Failed; }
 	OutPayload = FADSKValue::MakeVector(Result.GetItemAsLocation(0));
 	return EADSKNodeStatus::Succeeded;
+}
+
+FADSKResultDetail ADSKRunEQS::DescribeResult(const FEnvQueryResult& Result)
+{
+	// RawData keeps every item the generator made; Items is cut down to the ones that passed.
+	const UEnvQueryItemType* Type = Result.ItemType ? Result.ItemType->GetDefaultObject<UEnvQueryItemType>() : nullptr;
+	const int32 Generated = Type && Type->GetValueSize() > 0 ? Result.RawData.Num() / Type->GetValueSize() : 0;
+	const FName Code = Result.IsAborted() ? FName(TEXT("aborted")) : !Result.IsSuccessful() ? FName(TEXT("failed"))
+		: Result.Items.IsEmpty() ? FName(TEXT("no-items")) : FName(TEXT("found"));
+	return {Code, Result.Items.Num(), Generated};
 }
 
 FString ADSKRunEQS::FindUnknownParams(const UEnvQuery& Query, TConstArrayView<FADSKNamedParam> Params)

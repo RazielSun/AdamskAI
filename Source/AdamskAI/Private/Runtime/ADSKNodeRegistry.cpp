@@ -84,7 +84,8 @@ namespace ADSKNodeRegistryPrivate
 			return Descriptor.MinChildren >= 1 && Descriptor.MaxChildren >= Descriptor.MinChildren;
 		case EADSKNodeKind::Guard:
 		{
-			if (Descriptor.MinChildren != 1 || Descriptor.MaxChildren != 1)
+			if (Descriptor.MinChildren != 1 || Descriptor.MaxChildren != 1
+				|| (Descriptor.ConfigStruct && Descriptor.ConfigStruct != FADSKGuardConfig::StaticStruct()))
 			{
 				return false;
 			}

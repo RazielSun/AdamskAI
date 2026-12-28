@@ -5,6 +5,7 @@
 #include "Brain/ADSKAsyncOps.h"
 #include "CoreMinimal.h"
 #include "Runtime/ADSKNode.h"
+#include "Trace/ADSKTrace.h"
 
 class UADSKBrainComponent;
 
@@ -15,7 +16,7 @@ public:
 	FADSKAsyncTicket(UADSKBrainComponent& InBrain, FADSKActivationHandle InHandle);
 
 	/** Posts the result for the next brain tick; a late or repeated call is stale and harmless. */
-	EADSKAsyncCompletion Complete(EADSKNodeStatus Status, TOptional<FADSKValue> Payload = {}) const;
+	EADSKAsyncCompletion Complete(EADSKNodeStatus Status, TOptional<FADSKValue> Payload = {}, const FADSKResultDetail& Detail = {}) const;
 	/** Runs once if the node ends before a completion was accepted; capture UObjects weakly. */
 	bool SetCancel(TFunction<void()> Cancel) const;
 

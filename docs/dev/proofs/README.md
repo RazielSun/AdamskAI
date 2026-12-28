@@ -41,3 +41,4 @@ What this run does not cover.
 | Proof | Shows |
 |---|---|
 | [2026-11-09-linux-selftest](2026-11-09-linux-selftest/README.md) | `adsk_selftest.sh`: every Linux script's failure path gives its documented exit code |
+| [2026-12-28-linux-check-plugin](2026-12-28-linux-check-plugin/README.md) | 0.6.0 on its own on UE 5.9.0 and 5.8.4: editor, Development and Shipping builds, 682 + 66 tests, the quick start loop, strict includes |

@@ -18,13 +18,14 @@ EADSKInputResult FADSKInputRef::Set(UADSKBrainComponent& Brain, const FADSKValue
 
 bool FADSKBrainDriver::Begin(UADSKBrainComponent& InBrain, FStringView BehaviorFile, FPublish InPublish)
 {
-	Brain = &InBrain;
-	Publish = MoveTemp(InPublish);
+	// bound only once the file loads; a failed switch keeps the previous binding.
 	if (!InBrain.InitializeFromSource(BehaviorFile))
 	{
 		UE_LOG(LogAdamskAIHost, Warning, TEXT("%s: cannot load '%.*s': %s"), *InBrain.GetPathName(), BehaviorFile.Len(), BehaviorFile.GetData(), *InBrain.GetLastError());
 		return false;
 	}
+	Brain = &InBrain;
+	Publish = MoveTemp(InPublish);
 	if (Publish) Publish(InBrain);
 	InBrain.StartLogic();
 	// StartLogic already logs a missing required input.
@@ -41,6 +42,9 @@ void FADSKBrainDriver::Tick(float DeltaSeconds)
 
 void FADSKBrainDriver::End(const TCHAR* Reason)
 {
+	// Detached before the stop calls out, so an external restart never revives this driver.
 	UADSKBrainComponent* Current = Brain.Get();
+	Brain.Reset();
+	Publish = nullptr;
 	if (Current && Current->IsRunning()) Current->StopLogic(Reason);
 }

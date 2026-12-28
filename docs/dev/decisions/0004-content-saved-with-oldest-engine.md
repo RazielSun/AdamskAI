@@ -1,6 +1,6 @@
 # 0004: Content saved with the oldest supported engine
 
-Status: Accepted, 2026-11-02
+Status: Superseded by 0005
 Evidence: [AdamskAIWorld.Content], [AdamskAIWorld.Map], [AdamskAIWorld.Demo.Content], [docs/dev/testing.md]
 Commits: e1d0955
 

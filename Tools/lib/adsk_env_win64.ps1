@@ -53,18 +53,14 @@ function Resolve-AdskProject([string] $Explicit) {
 			$Root = & git -C $script:AdskPluginDir rev-parse --show-toplevel 2>$null
 			if ($LASTEXITCODE -ne 0) { $Root = $null }
 		}
-		if ($Root) {
-			$UProject = Get-AdskSingleUProject $Root
-			if (-not $UProject) { Write-AdskError "the Git root '$Root' does not hold exactly one .uproject; pass -Project."; return $null }
-		} else {
-			$Dir = Split-Path $script:AdskPluginDir -Parent
-			while ($Dir) {
-				$UProject = Get-AdskSingleUProject $Dir
-				if ($UProject) { break }
-				$Dir = Split-Path $Dir -Parent
-			}
-			if (-not $UProject) { Write-AdskError 'no project found above the plugin; pass -Project.'; return $null }
+		# The Git root first, else the nearest ancestor: a plugin cloned on its own is its own Git root.
+		if ($Root) { $UProject = Get-AdskSingleUProject $Root }
+		$Dir = Split-Path $script:AdskPluginDir -Parent
+		while (-not $UProject -and $Dir) {
+			$UProject = Get-AdskSingleUProject $Dir
+			$Dir = Split-Path $Dir -Parent
 		}
+		if (-not $UProject) { Write-AdskError 'no project found above the plugin; pass -Project.'; return $null }
 	}
 	return [pscustomobject]@{
 		PluginDir   = $script:AdskPluginDir

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The state machine of a behavior file as a diagram: Mermaid (default; GitHub renders it in a ```mermaid block) or
-# Graphviz DOT (`dot -Tsvg`). Needs python3; no engine, no project. Linux; the Win64 twin is Tools/adsk_graph_win64.ps1.
+# Graphviz DOT (`dot -Tsvg`), or JSON for editors (adsk.graph/1, with source lines). Needs python3; no engine, no project. Linux; the Win64 twin is Tools/adsk_graph_win64.ps1.
 #
-# Usage: Plugins/AdamskAI/Tools/adsk_graph.sh <file.xml> [mermaid|dot] > diagram.txt
+# Usage: Plugins/AdamskAI/Tools/adsk_graph.sh <file.xml> [mermaid|dot|json] > diagram.txt
 #
 # States are boxes, parents hold their children (with initial, select and history), and every `On` with a `goto` is an
 # arrow labelled with its event and condition. It draws the file as written and checks nothing: validate it first.

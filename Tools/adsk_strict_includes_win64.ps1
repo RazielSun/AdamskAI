@@ -49,7 +49,7 @@ if (-not $EditorTarget) { $EditorTarget = "$($Ctx.Name)Editor" }
 if (-not $GameTarget) { $GameTarget = $Ctx.Name }
 
 # The game target is monolithic and carries only Runtime modules (AdamskAIDebug and AdamskAIDemo
-# included outside Shipping); Editor and DeveloperTool modules build in the editor target.
+# included outside Shipping); Editor modules build in the editor target only.
 $Builds = @(
 	"${EditorTarget}:AdamskAI", "${EditorTarget}:AdamskAIHost", "${EditorTarget}:AdamskAIDebug", "${EditorTarget}:AdamskAIDemo",
 	"${EditorTarget}:AdamskAIEditor", "${EditorTarget}:AdamskAITests", "${GameTarget}:AdamskAI", "${GameTarget}:AdamskAIHost",
