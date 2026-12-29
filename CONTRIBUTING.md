@@ -74,6 +74,10 @@ own.
 
 ## Pull requests
 
+**Where a pull request goes.** This repository is exported from a private one, where AdamskAI is developed. Pull requests
+are welcome: a merged one is applied there and comes back with the next export, so its commit here may be replaced by
+the export's.
+
 One topic per pull request. Say what you changed, which commands you ran and with what result, what you saw fail
 and pass again, and what you did not verify (a platform, PIE, a packaged build): the template's four sections.
 
