@@ -13,13 +13,18 @@ its game target (Development and Shipping), then runs the plugin's automation te
              must be missing, empty or left by an earlier run, because its files are replaced
   --no-game  skip the game targets
 
+A test that passed but logged that it skipped itself (a message with the word "skipped", e.g. a spec that needs content
+the throwaway project lacks) is counted and listed by reason, so a pass is never read as more coverage than it is.
+
 Exit codes: 0 everything built and every test passed; 1 a build or a test failed, or no test ran, or a folder was refused;
 2 usage.
 """
 import argparse
+import collections
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +33,7 @@ from pathlib import Path
 
 PLATFORM = {"Linux": "Linux", "Windows": "Win64", "Darwin": "Mac"}.get(platform.system())
 BUILD_SCRIPT = {"Linux": "Linux/Build.sh", "Win64": "Build.bat", "Mac": "Mac/Build.sh"}
+SKIPPED = re.compile(r"\bskipped\b", re.IGNORECASE)
 SKIP = shutil.ignore_patterns(".git", "Binaries", "Intermediate", "Saved", "node_modules", "out", ".vscode-test")
 
 TARGET_CS = """using UnrealBuildTool;
@@ -126,8 +132,17 @@ def run_tests(engine, project, work, prefix):
     failed = [t["fullTestPath"] for t in tests if t["state"] != "Success"]
     for name in failed:
         print(f"  not passed: {name}")
+    reasons = collections.Counter()
+    for test in tests:
+        said = [e["event"]["message"] for e in test.get("entries", []) if SKIPPED.search(e.get("event", {}).get("message", ""))]
+        if test["state"] == "Success" and said:
+            reasons[said[0]] += 1
     ok = bool(tests) and not failed and code == 0
-    print(f"{'ok' if ok else 'FAIL'} tests [{prefix}]: {len(tests) - len(failed)} of {len(tests)} passed, exit {code}. Log: {log}")
+    skipped = sum(reasons.values())
+    print(f"{'ok' if ok else 'FAIL'} tests [{prefix}]: {len(tests) - len(failed)} of {len(tests)} passed "
+          f"({skipped} of them skipped themselves), exit {code}. Log: {log}")
+    for reason, count in reasons.most_common():
+        print(f"  skipped {count}: {reason}")
     return ok
 
 
